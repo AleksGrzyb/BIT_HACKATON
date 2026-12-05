@@ -4,11 +4,8 @@
     <option name="autoReloadType" value="ALL" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="a113b486-28de-486a-93bc-2cd1d6988150" name="Changes" comment="Created Project">
+    <list default="true" id="a113b486-28de-486a-93bc-2cd1d6988150" name="Changes" comment="Expandes-search-engine-may-kill-god">
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/app.py" beforeDir="false" afterPath="$PROJECT_DIR$/app.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/instance/vinted_mvp.db" beforeDir="false" afterPath="$PROJECT_DIR$/instance/vinted_mvp.db" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/templates/index.html" beforeDir="false" afterPath="$PROJECT_DIR$/templates/index.html" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -46,61 +43,61 @@
 }</component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000000675251415" />
-      <entry key="MS500" value="1.0368038371748431" />
-      <entry key="S2" value="1.4379991575335629" />
-      <entry key="S5" value="1.7187689537246489" />
-      <entry key="S10" value="1.847802426455996" />
-      <entry key="S30" value="1.949699062535612" />
-      <entry key="S60" value="2.1601959406776734" />
-      <entry key="M2" value="3.41858562888627" />
-      <entry key="M5" value="6.858615043750209" />
-      <entry key="M10" value="9.311294840698558" />
-      <entry key="M15" value="10.37783759771466" />
-      <entry key="M30" value="11.599836912668838" />
-      <entry key="H1" value="12.276104429263713" />
-      <entry key="H2" value="12.63189404506283" />
-      <entry key="H4" value="12.814381126824996" />
-      <entry key="D1" value="12.968843762067145" />
-      <entry key="W1" value="12.995543697114128" />
+      <entry key="MS100" value="1.000000000062824" />
+      <entry key="MS500" value="1.0107124229020958" />
+      <entry key="S2" value="1.6874772396263555" />
+      <entry key="S5" value="3.379732102555081" />
+      <entry key="S10" value="5.147056872129382" />
+      <entry key="S30" value="7.350867931013333" />
+      <entry key="S60" value="8.117320745476281" />
+      <entry key="M2" value="8.542971070245745" />
+      <entry key="M5" value="8.83551506946166" />
+      <entry key="M10" value="9.436348703886743" />
+      <entry key="M15" value="10.47352576417988" />
+      <entry key="M30" value="13.431700051429106" />
+      <entry key="H1" value="16.59901751710029" />
+      <entry key="H2" value="18.940826879865565" />
+      <entry key="H4" value="20.368317746757644" />
+      <entry key="D1" value="21.712676620382734" />
+      <entry key="W1" value="21.958560580333863" />
     </decayedCancelled>
     <decayedSelected>
-      <entry key="MS100" value="1.0474596987717228E-71" />
-      <entry key="MS500" value="6.368357926827204E-15" />
-      <entry key="S2" value="2.824924636125083E-4" />
-      <entry key="S5" value="0.038054213151680887" />
-      <entry key="S10" value="0.19507489113589402" />
-      <entry key="S30" value="0.5799632270937719" />
-      <entry key="S60" value="0.7615531676079956" />
-      <entry key="M2" value="0.8726701367687538" />
-      <entry key="M5" value="0.9469783403639342" />
-      <entry key="M10" value="0.9731281212481399" />
-      <entry key="M15" value="0.982004207545659" />
-      <entry key="M30" value="0.9909612543110143" />
-      <entry key="H1" value="0.9954703683741744" />
-      <entry key="H2" value="0.9977326136666949" />
-      <entry key="H4" value="0.99886566347367" />
-      <entry key="D1" value="0.9998108544947759" />
-      <entry key="W1" value="0.9999729770229143" />
+      <entry key="MS100" value="0.0" />
+      <entry key="MS500" value="0.0" />
+      <entry key="S2" value="0.0" />
+      <entry key="S5" value="1.7793401453699314E-151" />
+      <entry key="S10" value="4.21822254672502E-76" />
+      <entry key="S30" value="7.499687422069198E-26" />
+      <entry key="S60" value="2.7385557182699775E-13" />
+      <entry key="M2" value="5.2331211702673E-7" />
+      <entry key="M5" value="0.0030725879024135687" />
+      <entry key="M10" value="0.05543092911374992" />
+      <entry key="M15" value="0.14537892018214177" />
+      <entry key="M30" value="0.3812858772392988" />
+      <entry key="H1" value="0.6174835036171403" />
+      <entry key="H2" value="0.7858011858079246" />
+      <entry key="H4" value="0.8864542773363577" />
+      <entry key="D1" value="0.9801127901981993" />
+      <entry key="W1" value="0.9971344532676878" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.019640834927795205" />
-      <entry key="MS500" value="0.4713407581816797" />
-      <entry key="S2" value="1.175579346083239" />
-      <entry key="S5" value="1.6052854662279004" />
-      <entry key="S10" value="1.9182778866050072" />
-      <entry key="S30" value="2.4478195747321525" />
-      <entry key="S60" value="2.8666188542642614" />
-      <entry key="M2" value="4.244823065134752" />
-      <entry key="M5" value="7.768075591134928" />
-      <entry key="M10" value="10.25892782850516" />
-      <entry key="M15" value="11.340887784170746" />
-      <entry key="M30" value="12.580198039607158" />
-      <entry key="H1" value="13.265963538751588" />
-      <entry key="H2" value="13.626739108427945" />
-      <entry key="H4" value="13.811781998329296" />
-      <entry key="D1" value="13.968407518992723" />
-      <entry key="W1" value="13.995481301243673" />
+      <entry key="MS100" value="0.9794202976488859" />
+      <entry key="MS500" value="1.0065321753764742" />
+      <entry key="S2" value="1.6858676056351791" />
+      <entry key="S5" value="3.378319014086609" />
+      <entry key="S10" value="5.1458797365579105" />
+      <entry key="S30" value="7.350266836177028" />
+      <entry key="S60" value="8.116982910624182" />
+      <entry key="M2" value="8.542792212753533" />
+      <entry key="M5" value="8.838391523519222" />
+      <entry key="M10" value="9.490289730852412" />
+      <entry key="M15" value="10.6160734643681" />
+      <entry key="M30" value="13.808894729048742" />
+      <entry key="H1" value="17.21301405410126" />
+      <entry key="H2" value="19.724350695062437" />
+      <entry key="H4" value="21.253470490761366" />
+      <entry key="D1" value="22.692546916555198" />
+      <entry key="W1" value="22.95565972329762" />
     </decayedShown>
   </component>
   <component name="ProjectColorInfo">{
@@ -187,7 +184,15 @@
       <option name="project" value="LOCAL" />
       <updated>1796466484063</updated>
     </task>
-    <option name="localTasksCounter" value="2" />
+    <task id="LOCAL-00002" summary="Expandes-search-engine-may-kill-god">
+      <option name="closed" value="true" />
+      <created>1796486343460</created>
+      <option name="number" value="00002" />
+      <option name="presentableId" value="LOCAL-00002" />
+      <option name="project" value="LOCAL" />
+      <updated>1796486343460</updated>
+    </task>
+    <option name="localTasksCounter" value="3" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -206,9 +211,10 @@
   </component>
   <component name="VcsManagerConfiguration">
     <MESSAGE value="Created Project" />
-    <option name="LAST_COMMIT_MESSAGE" value="Created Project" />
+    <MESSAGE value="Expandes-search-engine-may-kill-god" />
+    <option name="LAST_COMMIT_MESSAGE" value="Expandes-search-engine-may-kill-god" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
-    <SUITE FILE_PATH="coverage/BIT_HACKATON$BIT_HACKATON.coverage" NAME="BIT_HACKATON Coverage Results" MODIFIED="1796485669591" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />
+    <SUITE FILE_PATH="coverage/BIT_HACKATON$BIT_HACKATON.coverage" NAME="BIT_HACKATON Coverage Results" MODIFIED="1796486210398" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="" />
   </component>
 </project>

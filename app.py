@@ -1,6 +1,7 @@
 from collections import Counter
 from datetime import datetime, timezone
 import os
+import re
 
 from elasticsearch import Elasticsearch
 from flask import Flask, jsonify, render_template, request
@@ -129,7 +130,9 @@ def estimate_ai_points(
     category: str,
     features: list[str],
 ) -> int:
-    """Wycenia ogłoszenie w punktach przez Gemini API z bezpiecznym fallbackiem offline."""
+    """Wycenia ogłoszenie w punktach (1 pkt = 1 PLN) przez Gemini API
+    z realistycznym fallbackiem cenowym dla rynku polskiego.
+    """
     api_key = os.getenv("GEMINI_API_KEY")
     if api_key:
         try:
@@ -141,9 +144,20 @@ def estimate_ai_points(
 
             client = genai.Client(api_key=api_key)
             prompt = (
-                "Oszacuj uczciwą wartość ogłoszenia barterowego w punktach (1 pkt ≈ 1 PLN). "
-                f"Typ oferty: {offer_type}, Kategoria: {category}, Tytuł: {title}, "
-                f"Opis: {description}, Cechy: {', '.join(features)}."
+                "Jesteś rzeczoznawcą na polskiej platformie barterowej. "
+                "Oszacuj realistyczną wartość rynkową ogłoszenia w punktach, gdzie 1 pkt = 1 PLN w Polsce.\n"
+                "Punkty odniesienia (realne ceny w PLN):\n"
+                "- Książki, drobne akcesoria, zwykłe koszulki: 15–60 pkt\n"
+                "- Markowa odzież, kurtki, buty, mały sprzęt: 80–400 pkt\n"
+                "- Elektronika (smartfony, laptopy, konsole), rowery, meble: 250–3500 pkt\n"
+                "- Proste usługi i korepetycje: 60–150 pkt za 1h (pomnóż przez liczbę godzin, jeśli podano w opisie)\n"
+                "- Usługi specjalistyczne (grafika, strony WWW, IT, sesja foto, naprawy): 200–2500 pkt\n\n"
+                f"Rodzaj: {offer_type}\n"
+                f"Kategoria: {category}\n"
+                f"Tytuł: {title}\n"
+                f"Opis: {description}\n"
+                f"Cechy: {', '.join(features) if features else 'brak'}\n"
+                "Zwróć konkretną, realistyczną liczbę punktów adekwatną do cen usług i towarów w Polsce."
             )
             res = client.models.generate_content(
                 model="gemini-2.5-flash",
@@ -154,14 +168,75 @@ def estimate_ai_points(
                     "temperature": 0.2,
                 },
             )
-            return max(1, Valuation.model_validate_json(res.text).points)
+            return max(5, Valuation.model_validate_json(res.text).points)
         except Exception:
             pass
 
-    # Fallback heurystyczny (gdy brak klucza GEMINI_API_KEY lub biblioteki google-genai)
-    base = 50 if offer_type == "usługa" else 35
-    bonus = len(features) * 5 + min(len(description) // 20, 20)
-    return base + bonus
+    # --- Fallback heurystyczny (gdy brak klucza GEMINI_API_KEY) ---
+    text = f"{title} {description}".lower()
+
+    category_bases = {
+        "ksiazka": 25,
+        "ubrania": 75,
+        "edukacja": 80,
+        "elektronika": 300,
+        "uslugi_it": 250,
+        "inne": 65 if offer_type == "usługa" else 45,
+    }
+    points = category_bases.get(category, 60)
+
+    # Wykrywanie liczby godzin dla usług (np. "2h", "3 godz", "4 godziny")
+    hours_match = re.search(r"(\d+)\s*(?:h\b|godz)", text)
+    if offer_type == "usługa" and hours_match:
+        hours = min(int(hours_match.group(1)), 40)
+        points = max(points, hours * 80)
+
+    # Słowa kluczowe skalujące wycenę do realnych stawek w PLN
+    high_value_kw = {
+        "laptop": 900,
+        "macbook": 1800,
+        "iphone": 1000,
+        "smartfon": 500,
+        "telefon": 450,
+        "rower": 650,
+        "konsola": 600,
+        "ps5": 1100,
+        "strona": 500,
+        "aplikacj": 800,
+        "remont": 600,
+        "samoch": 500,
+        "auto": 400,
+    }
+    mid_value_kw = {
+        "kurtk": 110,
+        "skór": 90,
+        "płaszcz": 120,
+        "buty": 80,
+        "sesj": 180,
+        "logo": 200,
+        "napraw": 140,
+        "montaż": 130,
+        "gitar": 220,
+        "zegarek": 180,
+        "vintage": 40,
+    }
+
+    for kw, val in high_value_kw.items():
+        if kw in text:
+            points += val
+    for kw, val in mid_value_kw.items():
+        if kw in text:
+            points += val
+
+    if "stan_idealny" in features:
+        points = int(points * 1.2)
+    if "wysylka_mozliwa" in features or "online" in features:
+        points += 15
+
+    points += min(len(description) // 15, 40)
+
+    # Zaokrąglenie do pełnych piątek (np. 165, 395, 1200)
+    return max(10, round(points / 5) * 5)
 
 
 # --- INDEKSY ELASTICSEARCH ---
