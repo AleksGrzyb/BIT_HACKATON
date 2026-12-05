@@ -9,16 +9,16 @@
         <aside class="col-md-2 bg-light border-end p-3 d-none d-md-block min-vh-100 sidebar">
             <ul class="nav nav-pills flex-column gap-1">
                 <li class="nav-item">
-                    <a class="nav-link blue-accent text-black-50" href="#">Search</a>
+                    <a class="nav-link blue-accent text-black-50" href="/">Search</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="#">My listings</a>
+                    <a class="nav-link text-dark" href="/create">Add listing</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="#">Saved listings</a>
+                    <a class="nav-link text-dark" href="#loopsPanel">BarterIT</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="#">Settings</a>
+                    <a class="nav-link text-dark" href="/user">Settings</a>
                 </li>
             </ul>
         </aside>
@@ -26,24 +26,23 @@
         <main class="col-md-10 p-4 h-100 main-content">
             <div class="search-bar mb-4">
                 <h1 class="h3 mb-3">Search</h1>
-                <form method="GET" action="/" class="row g-2">
+                <form id="searchForm" method="GET" action="/search" class="row g-2">
                     <div class="col-sm-5">
-                        <input type="text" name="q" class="form-control" placeholder="What are you looking for?">
+                        <input type="text" id="searchQuery" name="q" class="form-control" placeholder="What are you looking for?">
                     </div>
                     <div class="col-sm-3">
-                        <input type="text" name="location" class="form-control" placeholder="Location">
+                        <input type="text" id="searchLocation" name="location" class="form-control" placeholder="Location (e.g. Katowice)">
                     </div>
                     <div class="col-sm-2">
-                        <div class="dropdown">
-                            <button class="btn btn-secondary dropdown-toggle text-nowrap w-100" type="button" id="dropdownMenuButton1" data-bs-toggle="dropdown" aria-expanded="false">
-                                Category
-                            </button>
-                            <ul class="dropdown-menu" aria-labelledby="dropdownMenuButton1">
-                                <li><a class="dropdown-item" href="#">Action</a></li>
-                                <li><a class="dropdown-item" href="#">Another action</a></li>
-                                <li><a class="dropdown-item" href="#">Something else here</a></li>
-                            </ul>
-                        </div>
+                        <select id="searchCategory" name="category" class="form-select">
+                            <option value="">All categories</option>
+                            <option value="elektronika">Elektronika</option>
+                            <option value="sport">Sport</option>
+                            <option value="ubrania">Ubrania</option>
+                            <option value="dom">Dom</option>
+                            <option value="uslugi">Usługi</option>
+                            <option value="inne">Inne</option>
+                        </select>
                     </div>
                     <div class="col-sm-2">
                         <button class="btn btn-primary text-nowrap w-100" type="submit">Search</button>
@@ -51,45 +50,315 @@
                 </form>
             </div>
 
-            <div class="listings-view">
-    <div class="listing">
-        <div class="card mb-3 w-100 overflow-hidden">
-            <div class="row g-0">
-                <div class="col-sm-4 col-md-3">
-                    <img src="/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg"
-                         class="listing-img w-100 h-100 object-fit-cover"
-                         alt="Listing image">
+            <div class="row g-4">
+                <div class="col-lg-8">
+                    <div id="listingsContainer" class="listings-view">
+                        <div class="text-muted small">Loading listings...</div>
+                    </div>
                 </div>
-                <div class="col-sm-8 col-md-9">
-                    <div class="card-body d-flex flex-column justify-content-between h-100">
-                        <div class="d-flex justify-content-between align-items-start gap-3">
-                            <div>
-                                <h5 class="card-title mb-1">
-                                    <a href="/listing" class="text-decoration-none text-reset stretched-link">Listing name</a>
-                                </h5>
-                                <p class="card-text text-muted small mb-0">Item.</p>
-                            </div>
-                            <div class="text-end flex-shrink-0">
-                                <div class="listing-card-price-text fs-5">Barter.</div>
-                                <div class="small text-muted fst-italic">Calculated value.</div>
-                            </div>
+
+                <div class="col-lg-4" id="loopsPanel">
+                    <div class="white-background p-3 border mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h2 class="h5 mb-0">BarterIT</h2>
+                            <button type="button" id="refreshLoopsBtn" class="btn btn-sm btn-outline-primary">Refresh</button>
                         </div>
 
-                        <div class="listing-card-tags d-flex flex-wrap gap-1 my-2">
-                            <span class="badge main-blue text-white rounded-0">Tag1</span>
-                            <span class="badge main-blue text-white rounded-0">Tag2</span>
+                        <div id="activeLoopsList" class="mb-3">
+                            <div class="text-muted small">No active BarterIT rooms yet.</div>
                         </div>
 
-                        <div class="mt-auto">
-                            <small class="text-muted">Created 3 mins ago</small>
+                        <hr>
+
+                        <h3 class="h6 mb-2">Detected BarterIT Matches</h3>
+                        <div id="detectedLoopsList">
+                            <div class="text-muted small">Search items to build interest profile and detect BarterIT matches.</div>
                         </div>
                     </div>
                 </div>
             </div>
-        </div>
-    </div>
-</div>
         </main>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const DEFAULT_IMG = "/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg";
+
+    function escapeHtml(value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    function renderListings(items) {
+        const container = document.getElementById("listingsContainer");
+        if (!Array.isArray(items) || items.length === 0) {
+            container.innerHTML = `<div class="white-background p-4 border text-muted">No matching listings found.</div>`;
+            return;
+        }
+
+        container.innerHTML = items.map(item => {
+            const title = escapeHtml(item.title || item.name || "Listing");
+            const desc = escapeHtml(item.description || item.offer_type || "Item");
+            const imgSrc = (Array.isArray(item.image_urls) && item.image_urls[0]) ? escapeHtml(item.image_urls[0]) : DEFAULT_IMG;
+            const userPts = item.user_points ?? 0;
+            const aiPts = item.ai_points ?? 0;
+            const tags = Array.isArray(item.tags) ? item.tags : [];
+            const city = escapeHtml(item.city || "");
+            const distText = typeof item.distance_km === "number" ? ` · ${item.distance_km} km` : "";
+
+            const tagsHtml = tags.length
+                ? tags.map(t => `<span class="badge main-blue text-white rounded-0">${escapeHtml(t)}</span>`).join("")
+                : `<span class="badge main-blue text-white rounded-0">${escapeHtml(item.category || "barter")}</span>`;
+
+            return `
+                <div class="listing">
+                    <div class="card mb-3 w-100 overflow-hidden">
+                        <div class="row g-0">
+                            <div class="col-sm-4 col-md-3">
+                                <img src="${imgSrc}"
+                                     class="listing-img w-100 h-100 object-fit-cover"
+                                     alt="${title}">
+                            </div>
+                            <div class="col-sm-8 col-md-9">
+                                <div class="card-body d-flex flex-column justify-content-between h-100">
+                                    <div class="d-flex justify-content-between align-items-start gap-3">
+                                        <div>
+                                            <h5 class="card-title mb-1">
+                                                <a href="/listing?id=${item.id ?? ""}" class="text-decoration-none text-reset stretched-link">${title}</a>
+                                            </h5>
+                                            <p class="card-text text-muted small mb-0">${desc}</p>
+                                        </div>
+                                        <div class="text-end flex-shrink-0">
+                                            <div class="listing-card-price-text fs-5">${userPts} pkt</div>
+                                            <div class="small text-muted fst-italic">AI: ${aiPts} pkt</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="listing-card-tags d-flex flex-wrap gap-1 my-2">
+                                        ${tagsHtml}
+                                    </div>
+
+                                    <div class="mt-auto">
+                                        <small class="text-muted">${city}${distText}</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    async function runSearch() {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        if (!userId) return;
+
+        const q = document.getElementById("searchQuery").value.trim();
+        const category = document.getElementById("searchCategory").value.trim();
+        const params = new URLSearchParams({
+            user_id: String(userId),
+            target: "posts",
+            q,
+            category,
+            radius: "50"
+        });
+
+        const res = await fetch(`/search?${params.toString()}`);
+        if (res.ok) {
+            const data = await res.json();
+            renderListings(Array.isArray(data) ? data : (data.results || []));
+        }
+        await loadLoops();
+    }
+
+    async function loadLoops() {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        if (!userId) return;
+
+        const res = await fetch(`/users/${userId}/loops?radius=50`);
+        if (!res.ok) return;
+        const payload = await res.json();
+
+        renderActiveLoops(payload.active_loops || [], userId);
+        renderDetectedLoops(payload.detected_loops || []);
+    }
+
+    function renderActiveLoops(activeLoops, currentUserId) {
+        const container = document.getElementById("activeLoopsList");
+        if (!activeLoops.length) {
+            container.innerHTML = `<div class="text-muted small">No active BarterIT rooms yet.</div>`;
+            return;
+        }
+
+        container.innerHTML = activeLoops.map(lp => {
+            const approvals = lp.approvals || {};
+            const acceptedCount = Object.values(approvals).filter(Boolean).length;
+            const currentUserAccepted = Boolean(approvals[String(currentUserId)]);
+            const participantsHtml = (lp.participants || []).map(p => {
+                const ok = Boolean(approvals[String(p.id)]);
+                return `<span class="badge ${ok ? "bg-success" : "bg-secondary"} me-1">${ok ? "✓" : "…"} ${escapeHtml(p.name)}</span>`;
+            }).join("");
+
+            const postsTitles = (lp.posts || []).map(p => escapeHtml(p.title)).join(" · ");
+
+            return `
+                <div class="border rounded p-2 mb-2 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="small">BarterIT Room #${lp.loop_id} (${acceptedCount}/3)</strong>
+                        <span class="badge bg-primary text-uppercase">${escapeHtml(lp.status)}</span>
+                    </div>
+                    <div class="mb-1">${participantsHtml}</div>
+                    <div class="small text-muted mb-2">${postsTitles}</div>
+                    <div class="d-flex gap-1">
+                        ${!currentUserAccepted && lp.status === "pending"
+                            ? `<button type="button" class="btn btn-sm btn-success" onclick="acceptLoop(${lp.loop_id})">Accept</button>`
+                            : ""}
+                        ${lp.status === "connected"
+                            ? `<button type="button" class="btn btn-sm btn-outline-dark" onclick="completeLoop(${lp.loop_id})">Complete</button>`
+                            : ""}
+                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleLoopChat(${lp.loop_id})">Chat</button>
+                    </div>
+                    <div id="loopChatBox-${lp.loop_id}" class="mt-2 d-none">
+                        <div id="loopMessages-${lp.loop_id}" class="border rounded bg-white p-2 mb-2 small" style="max-height: 140px; overflow-y: auto;"></div>
+                        <div class="input-group input-group-sm">
+                            <input type="text" id="loopMsgInput-${lp.loop_id}" class="form-control" placeholder="Message to BarterIT group...">
+                            <button type="button" class="btn btn-primary" onclick="sendLoopMessage(${lp.loop_id})">Send</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function renderDetectedLoops(detected) {
+        const container = document.getElementById("detectedLoopsList");
+        if (!detected.length) {
+            container.innerHTML = `<div class="text-muted small">No BarterIT matches detected for this profile yet.</div>`;
+            return;
+        }
+
+        container.innerHTML = detected.map((lp, idx) => {
+            const legs = lp.legs || [];
+            if (legs.length < 3) return "";
+            const [legA, legB, legC] = legs;
+
+            const payload = {
+                user_a_id: legA.from_user.id,
+                user_b_id: legB.from_user.id,
+                user_c_id: legC.from_user.id,
+                post_a_id: legA.post.id,
+                post_b_id: legB.post.id,
+                post_c_id: legC.post.id
+            };
+
+            const encoded = encodeURIComponent(JSON.stringify(payload));
+            const legsHtml = legs.map(l => `
+                <div class="small mb-1">
+                    <strong>${escapeHtml(l.from_user.name)}</strong> → <strong>${escapeHtml(l.to_user.name)}</strong>:
+                    ${escapeHtml(l.post.title)} (${l.post.points} pkt)
+                </div>
+            `).join("");
+
+            return `
+                <div class="border rounded p-2 mb-2">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <strong>BarterIT #${idx + 1}</strong>
+                        <span class="text-muted">Score: ${lp.loop_score} · Spread: ${lp.point_spread} pkt</span>
+                    </div>
+                    ${legsHtml}
+                    <button type="button" class="btn btn-sm btn-primary w-100 mt-1" onclick="proposeLoop('${encoded}')">
+                        Propose BarterIT exchange
+                    </button>
+                </div>
+            `;
+        }).join("");
+    }
+
+    async function proposeLoop(encodedPayload) {
+        const payload = JSON.parse(decodeURIComponent(encodedPayload));
+        const res = await fetch("/loops/propose", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) {
+            await loadLoops();
+        }
+    }
+
+    async function acceptLoop(loopId) {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        if (!userId) return;
+        const res = await fetch(`/loops/${loopId}/accept`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: userId })
+        });
+        if (res.ok) {
+            await loadLoops();
+        }
+    }
+
+    async function completeLoop(loopId) {
+        const res = await fetch(`/loops/${loopId}/completed`, { method: "PATCH" });
+        if (res.ok) {
+            await runSearch();
+        }
+    }
+
+    async function toggleLoopChat(loopId) {
+        const box = document.getElementById(`loopChatBox-${loopId}`);
+        box.classList.toggle("d-none");
+        if (!box.classList.contains("d-none")) {
+            await loadLoopMessages(loopId);
+        }
+    }
+
+    async function loadLoopMessages(loopId) {
+        const msgBox = document.getElementById(`loopMessages-${loopId}`);
+        const res = await fetch(`/loops/${loopId}/messages`);
+        if (!res.ok) return;
+        const messages = await res.json();
+        msgBox.innerHTML = messages.length
+            ? messages.map(m => `<div><strong>${escapeHtml(m.sender_name)}:</strong> ${escapeHtml(m.body)}</div>`).join("")
+            : `<div class="text-muted">No messages yet.</div>`;
+        msgBox.scrollTop = msgBox.scrollHeight;
+    }
+
+    async function sendLoopMessage(loopId) {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        const input = document.getElementById(`loopMsgInput-${loopId}`);
+        const body = input.value.trim();
+        if (!userId || !body) return;
+
+        const res = await fetch(`/loops/${loopId}/messages`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sender_id: userId, body })
+        });
+        if (res.ok) {
+            input.value = "";
+            await loadLoopMessages(loopId);
+        }
+    }
+
+    document.getElementById("searchForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        await runSearch();
+    });
+
+    document.getElementById("refreshLoopsBtn").addEventListener("click", loadLoops);
+
+    window.addEventListener("binnedit:user-changed", runSearch);
+    document.addEventListener("DOMContentLoaded", async () => {
+        await window.BinnedItAuth.initUsers();
+        await runSearch();
+    });
+</script>
 {% endblock %}

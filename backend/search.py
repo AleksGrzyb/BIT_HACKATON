@@ -4,13 +4,14 @@ import os
 import re
 import urllib.error
 import urllib.request
-from geopy.exc import GeocoderServiceError, GeocoderTimedOut
-from geopy.geocoders import Nominatim
 from config import Config
 from extensions import db, es
+from geopy.exc import GeocoderServiceError, GeocoderTimedOut
+from geopy.geocoders import Nominatim
 from models import Post, User
 
 geolocator = Nominatim(user_agent="Binnedit")
+
 
 def normalize_offer_type(raw_type: str | None) -> str:
   """Ujednolica typ oferty do jednej z dwóch wartości: 'produkt' lub 'usługa'."""
@@ -249,6 +250,7 @@ def setup_elasticsearch_indices() -> None:
                 "features": {"type": "keyword"},
                 "user_points": {"type": "integer"},
                 "ai_points": {"type": "integer"},
+                "image_urls": {"type": "keyword", "index": False},
                 "city": {"type": "keyword"},
                 "location": {"type": "geo_point"},
                 "created_at": {"type": "date"},
@@ -272,15 +274,16 @@ def setup_elasticsearch_indices() -> None:
         },
     )
 
+
 def get_city_coordinates(city: str) -> tuple[float, float] | None:
   try:
-    # Tip: add country_codes="pl" if you want to restrict results to Poland
     location = geolocator.geocode(city.strip(), timeout=5)
     if location:
       return (location.latitude, location.longitude)
     return None
   except (GeocoderTimedOut, GeocoderServiceError):
     return None
+
 
 def sync_documents_to_es(user: User, post: Post | None = None) -> None:
   """Aktualizuje profil użytkownika oraz opcjonalnie konkretne ogłoszenie w Elasticsearch."""
@@ -299,14 +302,14 @@ def sync_documents_to_es(user: User, post: Post | None = None) -> None:
           "offer_types": user.offer_types or [],
           "tags_text": " ".join(expanded_tags),
       },
-      refresh="wait_for",
+      refresh=True,
   )
 
   if post is not None:
     if post.status != "active":
       try:
         es.delete(
-            index=Config.POSTS_INDEX, id=str(post.id), refresh="wait_for"
+            index=Config.POSTS_INDEX, id=str(post.id), refresh=True
         )
       except Exception:
         pass
@@ -327,16 +330,23 @@ def sync_documents_to_es(user: User, post: Post | None = None) -> None:
               "features": post.features,
               "user_points": post.user_points,
               "ai_points": post.ai_points,
+              "image_urls": post.image_urls or [],
               "city": post.city,
               "location": {"lat": post.lat, "lon": post.lon},
               "created_at": post.created_at.isoformat(),
           },
-          refresh="wait_for",
+          refresh=True,
       )
 
 
 def reindex_all_from_db() -> None:
   """Synchronizuje istniejących użytkowników i aktywne posty z SQLite do Elasticsearch."""
+  for idx in (Config.POSTS_INDEX, Config.USERS_INDEX):
+    if es.indices.exists(index=idx):
+      es.delete_by_query(
+          index=idx, query={"match_all": {}}, refresh=True
+      )
+
   users = db.session.scalars(db.select(User)).all()
   for u in users:
     sync_user_aggregates(u)
@@ -495,22 +505,36 @@ def execute_search(
       ],
   )
 
+  hits = res["hits"]["hits"]
+  hit_ids = [h["_source"]["post_id"] for h in hits]
+  active_ids = set(
+      db.session.scalars(
+          db.select(Post.id).where(
+              Post.id.in_(hit_ids), Post.status == "active"
+          )
+      ).all()
+  )
+
   return [
       {
+          "id": h["_source"]["post_id"],
           "post_id": h["_source"]["post_id"],
           "seller_name": h["_source"]["seller_name"],
           "title": h["_source"]["title"],
+          "description": h["_source"].get("description", ""),
           "offer_type": h["_source"]["offer_type"],
           "category": h["_source"]["category"],
           "exchange_modes": h["_source"]["exchange_modes"],
           "features": h["_source"]["features"],
           "user_points": h["_source"]["user_points"],
           "ai_points": h["_source"]["ai_points"],
+          "image_urls": h["_source"].get("image_urls", []),
           "city": h["_source"]["city"],
           "distance_km": round(h["sort"][1], 1),
           "score": (
               round(h["_score"], 2) if h.get("_score") is not None else 0.0
           ),
       }
-      for h in res["hits"]["hits"]
+      for h in hits
+      if h["_source"]["post_id"] in active_ids
   ]

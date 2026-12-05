@@ -18,19 +18,105 @@
 
         <!-- Horizontal group of items with spacing (gap-3) and vertical centering -->
         <div class="d-flex flex-row align-items-center gap-3">
-            <a class="nav-link text-white" href="/create">
+            <div class="d-flex align-items-center gap-2">
+                <label for="activeUserSelect" class="text-white small mb-0 text-nowrap">Profile:</label>
+                <select id="activeUserSelect" class="form-select form-select-sm" style="min-width: 170px;"></select>
+            </div>
+            <a class="nav-link text-white text-nowrap" href="/create">
                 Add listing
             </a>
-            <a class="nav-link text-white" href="/">
+            <a class="nav-link text-white text-nowrap" href="/user" id="navUserLink">
                 <img src="/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg" class="rounded-circle" alt="" width="30" height="30">
-                Username
+                <span id="navUsername">Username</span>
             </a>
-            <a class="nav-link text-white">Log Out</a>
+            <a class="nav-link text-white text-nowrap" href="/login">Log Out</a>
         </div>
     </div>
 </nav>
 {% block content %}{% endblock %}
-{% block extra_js %}{% endblock %}
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    window.BinnedItAuth = (function () {
+        const STORAGE_KEY = "binnedit_active_user_id";
+
+        function getActiveUserId() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            return raw ? Number(raw) : null;
+        }
+
+        function setActiveUserId(id) {
+            if (id) {
+                localStorage.setItem(STORAGE_KEY, String(id));
+            }
+        }
+
+        async function initUsers() {
+            const select = document.getElementById("activeUserSelect");
+            const navUsername = document.getElementById("navUsername");
+            if (!select) return [];
+
+            try {
+                const res = await fetch("/users");
+                let users = res.ok ? await res.json() : [];
+
+                if (!users.length) {
+                    const fallbackUsers = [
+                        { name: "Anastazja", city: "Katowice", lat: 50.2649, lon: 19.0238 },
+                        { name: "Bartek", city: "Katowice", lat: 50.2584, lon: 19.0275 },
+                        { name: "Celina", city: "Katowice", lat: 50.2619, lon: 19.0190 }
+                    ];
+                    for (const u of fallbackUsers) {
+                        await fetch("/users", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify(u)
+                        });
+                    }
+                    const retryRes = await fetch("/users");
+                    users = retryRes.ok ? await retryRes.json() : [];
+                }
+
+                let currentId = getActiveUserId();
+                if (!users.some(u => u.id === currentId) && users.length) {
+                    currentId = users[0].id;
+                    setActiveUserId(currentId);
+                }
+
+                select.innerHTML = users.map(u =>
+                    `<option value="${u.id}" ${u.id === currentId ? "selected" : ""}>#${u.id} ${u.name} (${u.city})</option>`
+                ).join("");
+
+                const activeUser = users.find(u => u.id === currentId);
+                if (activeUser && navUsername) {
+                    navUsername.textContent = activeUser.name;
+                }
+
+                select.addEventListener("change", () => {
+                    const newId = Number(select.value);
+                    setActiveUserId(newId);
+                    const selectedUser = users.find(u => u.id === newId);
+                    if (selectedUser && navUsername) {
+                        navUsername.textContent = selectedUser.name;
+                    }
+                    window.dispatchEvent(new CustomEvent("binnedit:user-changed", { detail: { userId: newId } }));
+                });
+
+                return users;
+            } catch (err) {
+                console.error("Failed to load users:", err);
+                return [];
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", initUsers);
+
+        return {
+            getActiveUserId,
+            setActiveUserId,
+            initUsers
+        };
+    })();
+</script>
+{% block extra_js %}{% endblock %}
 </body>
 </html>

@@ -1,7 +1,7 @@
 from collections import defaultdict
 import math
 from extensions import db
-from models import Post, User
+from models import BarterLoop, Post, User
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -20,7 +20,7 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 def _score_post_for_user(
     post: Post, receiver: User, max_radius_km: float = 50.0
 ) -> tuple[float, float]:
-  """Zwraca (match_score, distance_km). Wynik 0.0 oznacza brak dopasowania."""
+  """Zwraca (match_score, distance_km) dla dopasowania BarterIT. Wynik 0.0 = brak."""
   if post.seller_id == receiver.id or post.status != "active":
     return 0.0, 0.0
 
@@ -60,7 +60,7 @@ def find_three_way_loops(
     max_point_spread_ratio: float = 0.35,
     limit: int = 10,
 ) -> list[dict]:
-  """Wykrywa bezpośrednie pętle 3-osobowe (A -> B -> C -> A) z udziałem current_user."""
+  """Wykrywa bezpośrednie propozycje BarterIT (A -> B -> C -> A) z udziałem current_user."""
   users = db.session.scalars(db.select(User)).all()
   active_posts = db.session.scalars(
       db.select(Post).where(Post.status == "active")
@@ -90,8 +90,18 @@ def find_three_way_loops(
             "distance_km": dist,
         }
 
+  # Pomijamy zestawy ofert, dla których już utworzono otwarty pokój BarterIT
+  existing_loops = db.session.scalars(
+      db.select(BarterLoop).where(
+          BarterLoop.status.in_(["pending", "connected"])
+      )
+  ).all()
+  seen_signatures = {
+      tuple(sorted((lp.post_a_id, lp.post_b_id, lp.post_c_id)))
+      for lp in existing_loops
+  }
+
   loops = []
-  seen_signatures = set()
 
   # A = current_user; szukamy B (A -> B) oraz C (C -> A), gdzie istnieje krawędź B -> C
   outgoing_from_a = edges.get(current_user_id, {})

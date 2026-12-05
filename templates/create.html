@@ -12,19 +12,21 @@
                     <a class="nav-link text-dark" href="/">Search</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="/">My listings</a>
+                    <a class="nav-link blue-accent text-black-50" href="/create">Add listing</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="/">Saved listings</a>
+                    <a class="nav-link text-dark" href="/#loopsPanel">BarterIT</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="/">Settings</a>
+                    <a class="nav-link text-dark" href="/user">Settings</a>
                 </li>
             </ul>
         </aside>
 
         <main class="col-md-10 p-4 h-100 main-content">
-            <form method="POST" enctype="multipart/form-data">
+            <div id="createAlert" class="alert d-none" role="alert"></div>
+
+            <form id="createListingForm" method="POST" enctype="multipart/form-data">
                 <div class="listing-container row g-4 mb-4">
                     <div class="col-md-8 d-flex flex-column gap-4">
                         <!-- Drag & Drop Image Upload -->
@@ -58,46 +60,60 @@
                                 <input class="form-control" type="text" id="listing-name" name="listing_name" placeholder="Your listing's name" required>
                             </div>
 
-                            <div>
+                            <div class="mb-3">
                                 <label for="listing-price" class="form-label">What do you want in return?</label>
                                 <select class="form-select" id="listing-price" name="price" required>
                                     <option value="" selected disabled>Choose an option...</option>
-                                    <option value="option1">Nothing</option>
-                                    <option value="option2">Item</option>
+                                    <option value="option1">Nothing (free)</option>
+                                    <option value="option2">Item (points)</option>
                                     <option value="option3">Service</option>
                                     <option value="option4">Service or item</option>
                                 </select>
                             </div>
+
+                            <div class="row g-2 align-items-end">
+                                <div class="col-6">
+                                    <label for="user-points" class="form-label">Your points</label>
+                                    <input class="form-control" type="number" min="0" id="user-points" name="user_points" value="100">
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label d-block">Gemini AI</label>
+                                    <button type="button" id="estimateAiBtn" class="btn btn-outline-primary w-100">Estimate AI</button>
+                                </div>
+                            </div>
+                            <div id="aiValuationResult" class="small text-muted mt-2">AI valuation: — pkt</div>
                         </div>
 
                         <div class="white-background p-3">
                             <label for="listing-category" class="form-label">What are you offering?</label>
                             <select class="form-select" id="listing-category" name="category" required>
                                 <option value="" selected disabled>Choose an option...</option>
-                                <option value="option2">Item</option>
-                                <option value="option3">Service</option>
+                                <option value="option2">Item (produkt)</option>
+                                <option value="option3">Service (usługa)</option>
                             </select>
                         </div>
 
                         <div class="white-background p-3">
                             <label for="listing-location" class="form-label">Location</label>
-                            <input class="form-control" type="text" id="listing-location" name="location" placeholder="Your location">
+                            <input class="form-control" type="text" id="listing-location" name="location" placeholder="Your location (e.g. Katowice)">
                         </div>
                     </div>
                 </div>
 
-                <button type="submit" class="btn btn-primary w-100">Submit</button>
+                <button type="submit" id="submitListingBtn" class="btn btn-primary w-100">Submit</button>
             </form>
         </main>
     </div>
 </div>
 {% endblock %}
+
 {% block extra_js %}
 <script>
     const dropZone = document.getElementById('drop-zone');
     const fileInput = document.getElementById('listing-images');
     const previewContainer = document.getElementById('image-preview');
     const dataTransfer = new DataTransfer();
+    let latestAiPoints = null;
 
     dropZone.addEventListener('click', () => fileInput.click());
 
@@ -156,5 +172,177 @@
             previewContainer.appendChild(wrapper);
         });
     }
+
+    function fileToCompressedDataUrl(file, maxWidth = 720, quality = 0.72) {
+        return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                    const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+                    const canvas = document.createElement("canvas");
+                    canvas.width = Math.max(1, Math.round((img.width || maxWidth) * scale));
+                    canvas.height = Math.max(1, Math.round((img.height || maxWidth) * scale));
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    resolve(canvas.toDataURL("image/jpeg", quality));
+                };
+                img.onerror = () => resolve(null);
+                img.src = reader.result;
+            };
+            reader.onerror = () => resolve(null);
+            reader.readAsDataURL(file);
+        });
+    }
+
+    function mapOfferType() {
+        return document.getElementById("listing-category").value === "option3" ? "usługa" : "produkt";
+    }
+
+    function mapExchangeModes() {
+        const val = document.getElementById("listing-price").value;
+        if (val === "option1") return ["free"];
+        if (val === "option3") return ["service"];
+        if (val === "option4") return ["service", "item_points"];
+        return ["item_points"];
+    }
+
+    document.getElementById("listing-price").addEventListener("change", (e) => {
+        const pointsInput = document.getElementById("user-points");
+        if (e.target.value === "option1") {
+            pointsInput.value = 0;
+            pointsInput.disabled = true;
+        } else {
+            pointsInput.disabled = false;
+            if (Number(pointsInput.value) === 0 && latestAiPoints) {
+                pointsInput.value = latestAiPoints;
+            }
+        }
+    });
+
+    document.getElementById("estimateAiBtn").addEventListener("click", async () => {
+        const title = document.getElementById("listing-name").value.trim();
+        const description = document.getElementById("listing-description").value.trim();
+        const tagsRaw = document.getElementById("listing-tags").value;
+        const features = tagsRaw.split(",").map(s => s.trim()).filter(Boolean);
+        const offerType = mapOfferType();
+
+        const aiBox = document.getElementById("aiValuationResult");
+        aiBox.textContent = "Estimating with Gemini AI...";
+
+        try {
+            const res = await fetch("/estimate-points", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title,
+                    description,
+                    offer_type: offerType,
+                    category: features[0] || "inne",
+                    features
+                })
+            });
+
+            if (res.ok) {
+                const data = await res.json();
+                latestAiPoints = Number(data.ai_points);
+                aiBox.textContent = `AI valuation: ${latestAiPoints} pkt`;
+                if (document.getElementById("listing-price").value !== "option1") {
+                    document.getElementById("user-points").value = latestAiPoints;
+                }
+            } else {
+                aiBox.textContent = "AI valuation unavailable.";
+            }
+        } catch (_) {
+            aiBox.textContent = "AI valuation unavailable.";
+        }
+    });
+
+    document.getElementById("createListingForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        const alertBox = document.getElementById("createAlert");
+        const submitBtn = document.getElementById("submitListingBtn");
+
+        alertBox.className = "alert d-none";
+        alertBox.textContent = "";
+
+        if (!userId) {
+            alertBox.className = "alert alert-danger";
+            alertBox.textContent = "Select an active user profile first.";
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Publishing...";
+
+        try {
+            const title = document.getElementById("listing-name").value.trim();
+            const description = document.getElementById("listing-description").value.trim();
+            const tags = document.getElementById("listing-tags").value
+                .split(",")
+                .map(s => s.trim())
+                .filter(Boolean);
+            const city = document.getElementById("listing-location").value.trim() || "Katowice";
+            const offerType = mapOfferType();
+            const exchangeModes = mapExchangeModes();
+            const userPoints = exchangeModes.includes("free")
+                ? 0
+                : Number(document.getElementById("user-points").value || 0);
+
+            const imageUrls = (
+                await Promise.all(Array.from(dataTransfer.files).map(f => fileToCompressedDataUrl(f)))
+            ).filter(Boolean);
+
+            let lat = 50.2649;
+            let lon = 19.0238;
+            try {
+                const geoRes = await fetch("/geocode", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ city })
+                });
+                if (geoRes.ok) {
+                    const geoData = await geoRes.json();
+                    lat = geoData.lat;
+                    lon = geoData.lon;
+                }
+            } catch (_) {}
+
+            const res = await fetch(`/users/${userId}/posts`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    title,
+                    description,
+                    offer_type: offerType,
+                    category: tags[0] || "inne",
+                    tags,
+                    features: tags,
+                    exchange_modes: exchangeModes,
+                    user_points: userPoints,
+                    ai_points: latestAiPoints,
+                    image_urls: imageUrls,
+                    city,
+                    lat,
+                    lon
+                })
+            });
+
+            if (res.ok) {
+                window.location.href = "/";
+            } else {
+                const errData = await res.json().catch(() => ({}));
+                alertBox.className = "alert alert-danger";
+                alertBox.textContent = errData.error || "Could not create listing.";
+            }
+        } catch (_) {
+            alertBox.className = "alert alert-danger";
+            alertBox.textContent = "Network error while creating listing.";
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Submit";
+        }
+    });
 </script>
 {% endblock %}

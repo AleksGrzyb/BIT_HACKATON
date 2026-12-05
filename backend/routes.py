@@ -5,10 +5,11 @@ from models import BarterLoop, LoopMessage, Post, User
 from search import (
     estimate_ai_points,
     execute_search,
+    get_city_coordinates,
     normalize_offer_type,
     normalize_tags,
     sync_documents_to_es,
-    sync_user_aggregates, get_city_coordinates,
+    sync_user_aggregates,
 )
 
 main_bp = Blueprint("main", __name__)
@@ -65,6 +66,7 @@ def preview_ai_valuation():
   )
   return jsonify({"ai_points": points, "offer_type": offer_type})
 
+
 @main_bp.route("/geocode", methods=["POST"])
 def geocode_city():
   data = request.get_json(silent=True) or {}
@@ -78,6 +80,8 @@ def geocode_city():
 
   lat, lon = coords
   return jsonify({"city": city, "lat": lat, "lon": lon})
+
+
 @main_bp.route("/users/<int:user_id>/posts", methods=["POST"])
 def create_post(user_id: int):
   user = db.get_or_404(User, user_id)
@@ -143,6 +147,61 @@ def create_post(user_id: int):
   )
 
 
+@main_bp.route("/posts/<int:post_id>", methods=["GET"])
+def get_post_details(post_id: int):
+  post = db.get_or_404(Post, post_id)
+  seller = post.seller
+  return jsonify({
+      "id": post.id,
+      "title": post.title,
+      "description": post.description,
+      "offer_type": post.offer_type,
+      "category": post.category,
+      "exchange_modes": post.exchange_modes or [],
+      "user_points": post.user_points,
+      "ai_points": post.ai_points,
+      "features": post.features or [],
+      "tags": post.tags or [],
+      "image_urls": post.image_urls or [],
+      "city": post.city,
+      "status": post.status,
+      "created_at": post.created_at.isoformat() if post.created_at else None,
+      "seller": {
+          "id": seller.id if seller else None,
+          "name": seller.name if seller else "Użytkownik",
+          "city": seller.city if seller else post.city,
+      },
+  })
+
+
+@main_bp.route("/posts/<int:post_id>/buy", methods=["POST"])
+def buy_post(post_id: int):
+  post = db.get_or_404(Post, post_id)
+  data = request.get_json(silent=True) or {}
+  buyer_id = data.get("buyer_id")
+
+  if post.status != "active":
+    return jsonify({"error": "To ogłoszenie nie jest już aktywne."}), 409
+
+  if buyer_id is not None and int(buyer_id) == post.seller_id:
+    return (
+        jsonify({"error": "Nie możesz kupić własnego ogłoszenia."}),
+        400,
+    )
+
+  post.status = "completed"
+  sync_user_aggregates(post.seller)
+  db.session.commit()
+  sync_documents_to_es(post.seller, post)
+
+  return jsonify({
+      "post_id": post.id,
+      "status": post.status,
+      "buyer_id": int(buyer_id) if buyer_id is not None else None,
+      "message": "Ogłoszenie zostało zakupione i usunięte z aktywnych ofert.",
+  })
+
+
 @main_bp.route("/posts/<int:post_id>/completed", methods=["PATCH"])
 def mark_post_completed(post_id: int):
   post = db.get_or_404(Post, post_id)
@@ -201,7 +260,7 @@ def search():
   return jsonify(results)
 
 
-# --- PĘTLE BARTEROWE 3-OSOBOWE (A -> B -> C -> A) ---
+# --- BARTERIT (A -> B -> C -> A) ---
 
 
 @main_bp.route("/users/<int:user_id>/loops", methods=["GET"])
@@ -267,14 +326,41 @@ def propose_loop():
   user_a_id = int(data["user_a_id"])
   user_b_id = int(data["user_b_id"])
   user_c_id = int(data["user_c_id"])
+  post_ids = [
+      int(data["post_a_id"]),
+      int(data["post_b_id"]),
+      int(data["post_c_id"]),
+  ]
+
+  open_loops = db.session.scalars(
+      db.select(BarterLoop).where(
+          BarterLoop.status.in_(["pending", "connected"])
+      )
+  ).all()
+  target_sig = tuple(sorted(post_ids))
+  for existing in open_loops:
+    if (
+        tuple(
+            sorted((existing.post_a_id, existing.post_b_id, existing.post_c_id))
+        )
+        == target_sig
+    ):
+      return (
+          jsonify({
+              "loop_id": existing.id,
+              "status": existing.status,
+              "already_exists": True,
+          }),
+          200,
+      )
 
   loop = BarterLoop(
       user_a_id=user_a_id,
       user_b_id=user_b_id,
       user_c_id=user_c_id,
-      post_a_id=int(data["post_a_id"]),
-      post_b_id=int(data["post_b_id"]),
-      post_c_id=int(data["post_c_id"]),
+      post_a_id=post_ids[0],
+      post_b_id=post_ids[1],
+      post_c_id=post_ids[2],
       accepted_a=True,
       accepted_b=False,
       accepted_c=False,
@@ -287,7 +373,7 @@ def propose_loop():
       LoopMessage(
           loop_id=loop.id,
           sender_id=user_a_id,
-          body="Zaproponowałem wymianę trójstronną! Potwierdźcie udział, aby połączyć nasze oferty.",
+          body="Zaproponowałem wymianę BarterIT! Potwierdźcie udział, aby połączyć nasze oferty.",
       )
   )
   db.session.commit()
@@ -301,7 +387,7 @@ def accept_loop(loop_id: int):
   user_id = int(data["user_id"])
 
   if not loop.is_participant(user_id):
-    return jsonify({"error": "Brak uprawnień do tej pętli"}), 403
+    return jsonify({"error": "Brak uprawnień do tej wymiany BarterIT"}), 403
 
   if user_id == loop.user_a_id:
     loop.accepted_a = True
@@ -316,7 +402,7 @@ def accept_loop(loop_id: int):
         LoopMessage(
             loop_id=loop.id,
             sender_id=user_id,
-            body="Wszyscy 3 uczestnicy zaakceptowali wymianę! Możecie ustalić szczegóły przekazania.",
+            body="Wszyscy 3 uczestnicy zaakceptowali wymianę BarterIT! Możecie ustalić szczegóły przekazania.",
         )
     )
 
@@ -362,7 +448,7 @@ def loop_chat(loop_id: int):
     data = request.get_json()
     sender_id = int(data["sender_id"])
     if not loop.is_participant(sender_id):
-      return jsonify({"error": "Brak dostępu do tego pokoju"}), 403
+      return jsonify({"error": "Brak dostępu do tego pokoju BarterIT"}), 403
 
     msg = LoopMessage(
         loop_id=loop.id, sender_id=sender_id, body=data["body"].strip()
