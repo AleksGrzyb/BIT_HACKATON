@@ -1,10 +1,106 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>Title</title>
-</head>
-<body>
+{% extends "base.html" %}
 
-</body>
-</html>
+{% block title %} - Listing Name{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 page-wrapper">
+    <div class="row g-0 h-100">
+        <!-- Left Sidebar -->
+        <aside class="col-md-2 bg-light border-end p-3 d-none d-md-block min-vh-100 sidebar">
+            <ul class="nav nav-pills flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">Search</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">My listings</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">Saved listings</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">Settings</a>
+                </li>
+            </ul>
+        </aside>
+
+        <main class="col-md-10 p-4 h-100 main-content">
+    <div class="listing-container row g-4 mb-4">
+        <div class="col-md-8">
+            <div class="white-background p-3">
+                <div id="listingCarousel" class="carousel carousel-dark slide" data-bs-ride="carousel">
+                    <div class="carousel-inner">
+                        <div class="carousel-item active">
+                            <img src="/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg" class="d-block w-100 listing-carousel-img" alt="Duck image">
+                        </div>
+                        <div class="carousel-item">
+                            <img src="/static/img/resultImageasm.bmp" class="d-block w-100 listing-carousel-img" alt="Plushie Duck">
+                        </div>
+                        <div class="carousel-item">
+                            <img src="/static/img/png-transparent-psyduck-pokemon-go-pokemon-x-and-y-pikachu-pokemon-go-food-carnivoran-dog-like-mammal-thumbnail.png" class="d-block w-100 listing-carousel-img" alt="Psyduck">
+                        </div>
+                    </div>
+                    <button class="carousel-control-prev" type="button" data-bs-target="#listingCarousel" data-bs-slide="prev">
+                        <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Previous</span>
+                    </button>
+                    <button class="carousel-control-next" type="button" data-bs-target="#listingCarousel" data-bs-slide="next">
+                        <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                        <span class="visually-hidden">Next</span>
+                    </button>
+                </div>
+            </div>
+            <br>
+            <div class="white-background">
+                <h1>Opis</h1>
+                <div class="listing-description">
+                    Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum
+                </div>
+                <br>
+                <div class="listing-user-tags flex-row">
+                    <span class="badge bg-primary">Tag1</span>
+                    <span class="badge bg-primary">Tag2</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4 flex-column gap-4">
+            <div class="white-background p-3">
+                <div class="listing-date">Date</div>
+                <h1>Listing name</h1>
+                <div class="listing-price">Free</div>
+
+                <button class="btn btn-primary w-100">Contact seller</button>
+            </div>
+            <br>
+            <div class="white-background p-3">
+                <span class="badge bg-primary">Tag1</span>
+                <span class="badge bg-primary">Tag2</span>
+            </div>
+            <br>
+            <div class ="white-background flex-row flex-wrap p-3">
+                <div class="card user-card mb-3 w-100">
+                        <div class="row g-0">
+                            <div class="col-md-4">
+                                <img src="/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg" class="listing-img img-fluid rounded-start w-100 object-fit-cover" alt="Listing image">
+                            </div>
+                            <div class="col-md-8">
+                                <div class="card-body">
+                                    <h5 class="card-title">Username</h5>
+                                    <p class="card-text"><small class="text-muted">Account created yesterday</small></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+            </div>
+            <br>
+            <div class="white-background">
+                <h1>Location</h1>
+                <div class="listing-location-name">
+                    Town Name
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</div>
+{% endblock %}

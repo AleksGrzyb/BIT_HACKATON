@@ -1,8 +1,8 @@
 :root {
-  --color-1: #368137;
+  --color-1: #00C9FF;
   --color-2: #3E893E;
   --color-3: #659E61;
-  --color-4: #89B384;
+  --color-4: #ddf6ff;
   --color-5: #C494E2;
   --color-6: #D8B0F0;
   --color-7: #ECCCFE;
@@ -15,6 +15,11 @@ body {
     overflow: hidden;
     display: flex;
     flex-direction: column;
+}
+
+.main-navbar
+{
+    background-color: var(--color-1);
 }
 
 .page-wrapper {
@@ -43,4 +48,54 @@ body {
 
 .listing-img {
     height: 180px;
+}
+
+.white-background {
+    background-color: white;
+    padding: 20px;
+}
+
+.listing-carousel-img {
+    height: 450px;
+    object-fit: contain;
+    background-color: #f8f9fa;
+}
+
+.drop-zone {
+    border: 2px dashed #adb5bd;
+    background-color: #f8f9fa;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.drop-zone:hover,
+.drop-zone.drag-over {
+    border-color: var(--color-1);
+    background-color: #eef7ee;
+}
+
+.preview-item {
+    position: relative;
+    width: 100px;
+    height: 100px;
+}
+
+.preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #dee2e6;
+}
+
+.preview-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    line-height: 1;
+    border-radius: 50%;
+    font-size: 14px;
 }
