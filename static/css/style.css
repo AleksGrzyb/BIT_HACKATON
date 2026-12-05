@@ -1,12 +1,12 @@
 :root {
-  --color-1: #00C9FF;
+  --color-1: #00b2ff;
   --color-2: #3E893E;
   --color-3: #659E61;
   --color-4: #ddf6ff;
   --color-5: #C494E2;
   --color-6: #D8B0F0;
   --color-7: #ECCCFE;
-  --color-8: #FFE9FF;
+  --color-8: #a1e3ff;
 }
 
 body {
@@ -20,6 +20,15 @@ body {
 .main-navbar
 {
     background-color: var(--color-1);
+}
+
+.main-blue{
+    background-color: var(--color-1);
+}
+
+.blue-accent
+{
+    background-color: var(--color-8);
 }
 
 .page-wrapper {

@@ -15,3 +15,9 @@ def listing():  # put application's code here
 def create(): return render_template('create.html')
 if __name__ == '__main__':
     app.run()
+
+@app.route('/login')
+def login(): return render_template('login.html')
+
+@app.route('/register')
+def register(): return render_template('register.html')
