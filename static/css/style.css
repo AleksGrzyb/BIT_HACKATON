@@ -1,0 +1,46 @@
+:root {
+  --color-1: #368137;
+  --color-2: #3E893E;
+  --color-3: #659E61;
+  --color-4: #89B384;
+  --color-5: #C494E2;
+  --color-6: #D8B0F0;
+  --color-7: #ECCCFE;
+  --color-8: #FFE9FF;
+}
+
+body {
+    background-color: var(--color-4);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.page-wrapper {
+    flex: 1;
+    min-height: 0; /* Allows flex child to shrink below its content height */
+}
+
+.search-bar {
+    background-color: white;
+    padding: 20px;
+}
+
+.sidebar {
+    background-color: white;
+    overflow-y: auto;
+}
+
+.main-content {
+    overflow-y: auto;
+}
+
+.listings-view {
+    background-color: white;
+    padding: 20px;
+}
+
+.listing-img {
+    height: 180px;
+}
