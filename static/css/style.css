@@ -1,0 +1,120 @@
+:root {
+  --color-1: #00b2ff;
+  --color-2: #3E893E;
+  --color-3: #659E61;
+  --color-4: #ddf6ff;
+  --color-5: #C494E2;
+  --color-6: #ff4a54;
+  --color-7: #ffb2b7;
+  --color-8: #ffe5e5;
+}
+
+body {
+    background-color: var(--color-8);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.main-navbar
+{
+    background-color: var(--color-1);
+}
+
+.main-blue{
+    background-color: var(--color-1);
+}
+
+.blue-accent
+{
+    background-color: var(--color-7);
+}
+
+.page-wrapper {
+    flex: 1;
+    min-height: 0; /* Allows flex child to shrink below its content height */
+}
+
+.search-bar {
+    background-color: white;
+    padding: 20px;
+}
+
+.sidebar {
+    background-color: white;
+    overflow-y: auto;
+}
+
+.main-content {
+    overflow-y: auto;
+}
+
+.listings-view {
+    background-color: white;
+    padding: 20px;
+}
+
+.listing-img {
+    height: 180px;
+}
+
+.white-background {
+    background-color: white;
+    padding: 20px;
+}
+
+.listing-carousel-img {
+    height: 450px;
+    object-fit: contain;
+    background-color: #f8f9fa;
+}
+
+.drop-zone {
+    border: 2px dashed #adb5bd;
+    background-color: #f8f9fa;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.drop-zone:hover,
+.drop-zone.drag-over {
+    border-color: var(--color-1);
+    background-color: var(--color-8);
+}
+
+.preview-item {
+    position: relative;
+    width: 100px;
+    height: 100px;
+}
+
+.preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 6px;
+    border: 1px solid #dee2e6;
+}
+
+.preview-remove {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    line-height: 1;
+    border-radius: 50%;
+    font-size: 14px;
+}
+
+.listing-card-price-text {
+    color: var(--color-6);
+    font-weight: bold;
+}
+
+.listing-img {
+    min-height: 160px;
+    max-height: 200px;
+}

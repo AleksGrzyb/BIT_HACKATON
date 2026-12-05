@@ -1,0 +1,160 @@
+{% extends "base.html" %}
+
+{% block title %} - Add Listing{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 page-wrapper">
+    <div class="row g-0 h-100">
+        <!-- Left Sidebar -->
+        <aside class="col-md-2 bg-light border-end p-3 d-none d-md-block h-100 sidebar">
+            <ul class="nav nav-pills flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">Search</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">My listings</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">Saved listings</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">Settings</a>
+                </li>
+            </ul>
+        </aside>
+
+        <main class="col-md-10 p-4 h-100 main-content">
+            <form method="POST" enctype="multipart/form-data">
+                <div class="listing-container row g-4 mb-4">
+                    <div class="col-md-8 d-flex flex-column gap-4">
+                        <!-- Drag & Drop Image Upload -->
+                        <div class="white-background p-3">
+                            <label class="form-label">Images</label>
+                            <div id="drop-zone" class="drop-zone text-center p-4 rounded">
+                                <p class="mb-1 fw-semibold">Drag & drop images here, or click to browse</p>
+                                <p class="text-muted small mb-0">Only image files are accepted (multiple allowed)</p>
+                                <input type="file" id="listing-images" name="images" accept="image/*" multiple class="d-none">
+                            </div>
+                            <div id="image-preview" class="d-flex flex-wrap gap-2 mt-3"></div>
+                        </div>
+
+                        <!-- Description & Tags -->
+                        <div class="white-background p-3" id="new-listing-description-form">
+                            <div class="mb-3">
+                                <label for="listing-description" class="form-label">Description</label>
+                                <textarea class="form-control" id="listing-description" name="description" rows="5"></textarea>
+                            </div>
+                            <div>
+                                <label for="listing-tags" class="form-label">Tags</label>
+                                <input class="form-control" type="text" id="listing-tags" name="tags" placeholder="e.g.: table, wooden">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-4 d-flex flex-column gap-4">
+                        <div class="white-background p-3">
+                            <div class="mb-3">
+                                <label for="listing-name" class="form-label">Title</label>
+                                <input class="form-control" type="text" id="listing-name" name="listing_name" placeholder="Your listing's name" required>
+                            </div>
+
+                            <div>
+                                <label for="listing-price" class="form-label">What do you want in return?</label>
+                                <select class="form-select" id="listing-price" name="price" required>
+                                    <option value="" selected disabled>Choose an option...</option>
+                                    <option value="option1">Nothing</option>
+                                    <option value="option2">Item</option>
+                                    <option value="option3">Service</option>
+                                    <option value="option4">Service or item</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="white-background p-3">
+                            <label for="listing-category" class="form-label">What are you offering?</label>
+                            <select class="form-select" id="listing-category" name="category" required>
+                                <option value="" selected disabled>Choose an option...</option>
+                                <option value="option2">Item</option>
+                                <option value="option3">Service</option>
+                            </select>
+                        </div>
+
+                        <div class="white-background p-3">
+                            <label for="listing-location" class="form-label">Location</label>
+                            <input class="form-control" type="text" id="listing-location" name="location" placeholder="Your location">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-100">Submit</button>
+            </form>
+        </main>
+    </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('listing-images');
+    const previewContainer = document.getElementById('image-preview');
+    const dataTransfer = new DataTransfer();
+
+    dropZone.addEventListener('click', () => fileInput.click());
+
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drag-over');
+    });
+
+    ['dragleave', 'dragend'].forEach((eventName) => {
+        dropZone.addEventListener(eventName, () => dropZone.classList.remove('drag-over'));
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drag-over');
+        addFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', () => {
+        addFiles(fileInput.files);
+    });
+
+    function addFiles(files) {
+        for (const file of files) {
+            if (!file.type.startsWith('image/')) continue;
+            dataTransfer.items.add(file);
+        }
+        fileInput.files = dataTransfer.files;
+        renderPreviews();
+    }
+
+    function renderPreviews() {
+        previewContainer.innerHTML = '';
+        Array.from(dataTransfer.files).forEach((file, index) => {
+            const wrapper = document.createElement('div');
+            wrapper.className = 'preview-item';
+
+            const img = document.createElement('img');
+            img.src = URL.createObjectURL(file);
+            img.alt = file.name;
+            img.onload = () => URL.revokeObjectURL(img.src);
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'btn btn-danger preview-remove';
+            removeBtn.innerHTML = '×';
+            removeBtn.setAttribute('aria-label', 'Remove image');
+            removeBtn.addEventListener('click', () => {
+                dataTransfer.items.remove(index);
+                fileInput.files = dataTransfer.files;
+                renderPreviews();
+            });
+
+            wrapper.appendChild(img);
+            wrapper.appendChild(removeBtn);
+            previewContainer.appendChild(wrapper);
+        });
+    }
+</script>
+{% endblock %}
