@@ -95,7 +95,7 @@ def _fallback_estimate_points(
       "samochód": 500,
   }
   mid_value_kw = {
-      "kurtk": 110,
+      "kurtka": 110,
       "skór": 90,
       "płaszcz": 120,
       "buty": 80,
@@ -131,7 +131,7 @@ def estimate_ai_points(
     category: str,
     features: list[str],
 ) -> int:
-  """Wycenia ogłoszenie w punktach (1 pkt = 1 PLN) przez Gemini 2.5 Flash
+  """Wycenia ogłoszenie w punktach (1 pkt = 1 PLN) przez Gemini 3.5 Flash-Lite
 
   z realistycznym fallbackiem cenowym dla rynku polskiego.
   """
@@ -164,7 +164,7 @@ def estimate_ai_points(
 
   url = (
       "https://generativelanguage.googleapis.com/v1beta/models/"
-      f"gemini-2.5-flash:generateContent?key={api_key}"
+      f"gemini-3.5-flash-lite:generateContent?key={api_key}"
   )
   payload = {
       "contents": [{"parts": [{"text": prompt}]}],
@@ -184,7 +184,11 @@ def estimate_ai_points(
     with urllib.request.urlopen(req, timeout=8) as resp:
       body = json.loads(resp.read().decode("utf-8"))
 
-    raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
+    raw_text = body["candidates"][0]["content"]["parts"][0]["text"].strip()
+    if raw_text.startswith("```"):
+      raw_text = re.sub(
+          r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.DOTALL
+      )
     parsed = json.loads(raw_text)
     points = int(round(float(parsed["points"])))
     print(f"[AI WYCENA] Gemini dla '{title}' -> {points} pkt")

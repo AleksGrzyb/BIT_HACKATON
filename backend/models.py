@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 from extensions import db
-from sqlalchemy import Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Float, ForeignKey, Integer, JSON, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 
@@ -61,3 +61,43 @@ class Post(db.Model):
   )
 
   seller: Mapped["User"] = relationship(back_populates="posts")
+
+
+class BarterLoop(db.Model):
+  __tablename__ = "barter_loops"
+
+  id: Mapped[int] = mapped_column(primary_key=True)
+  user_a_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+  user_b_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+  user_c_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+
+  post_a_id: Mapped[int] = mapped_column(ForeignKey("posts.id"))
+  post_b_id: Mapped[int] = mapped_column(ForeignKey("posts.id"))
+  post_c_id: Mapped[int] = mapped_column(ForeignKey("posts.id"))
+
+  accepted_a: Mapped[bool] = mapped_column(Boolean, default=True)
+  accepted_b: Mapped[bool] = mapped_column(Boolean, default=False)
+  accepted_c: Mapped[bool] = mapped_column(Boolean, default=False)
+
+  # "pending" -> "connected" (gdy 3/3 zaakceptują) -> "completed" | "cancelled"
+  status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+  created_at: Mapped[datetime] = mapped_column(
+      default=lambda: datetime.now(timezone.utc)
+  )
+
+  def is_participant(self, user_id: int) -> bool:
+    return user_id in {self.user_a_id, self.user_b_id, self.user_c_id}
+
+
+class LoopMessage(db.Model):
+  __tablename__ = "loop_messages"
+
+  id: Mapped[int] = mapped_column(primary_key=True)
+  loop_id: Mapped[int] = mapped_column(
+      ForeignKey("barter_loops.id"), index=True
+  )
+  sender_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+  body: Mapped[str] = mapped_column(Text)
+  created_at: Mapped[datetime] = mapped_column(
+      default=lambda: datetime.now(timezone.utc)
+  )
