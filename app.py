@@ -19,7 +19,13 @@ app = Flask(__name__)
 app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///vinted_mvp.db"
 db.init_app(app)
 
-es = Elasticsearch(os.getenv("ELASTICSEARCH_URL", "http://localhost:9200"))
+es = Elasticsearch(
+    os.getenv("ELASTICSEARCH_URL", "http://localhost:9200"),
+    basic_auth=(
+        os.getenv("ELASTIC_USER", "elastic"),
+        os.getenv("ELASTIC_PASSWORD", "3StJweU5"),
+    ),
+)
 INDEX_NAME = "users_search"
 
 
@@ -27,7 +33,7 @@ INDEX_NAME = "users_search"
 
 
 class User(db.Model):
-  _tablename_ = "users"
+  __tablename__ = "users"
 
   id: Mapped[int] = mapped_column(primary_key=True)
   name: Mapped[str] = mapped_column(String(100))
@@ -43,7 +49,7 @@ class User(db.Model):
 
 
 class Post(db.Model):
-  _tablename_ = "posts"
+  __tablename__ = "posts"
 
   id: Mapped[int] = mapped_column(primary_key=True)
   seller_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
@@ -93,7 +99,6 @@ def setup_elasticsearch_index() -> None:
                       "tokenizer": "standard",
                       "filter": [
                           "lowercase",
-                          "morfologik",
                           "asciifolding",
                       ],
                   }
@@ -134,7 +139,6 @@ def index_user_in_es(user: User) -> None:
 
 @app.route("/")
 def hello_world():
-  # Wymaga pliku templates/index.html w katalogu projektu
   return render_template("index.html")
 
 
@@ -214,7 +218,6 @@ def search_users():
 
   current_user = db.get_or_404(User, user_id)
 
-  # Aktualizacja profilu zainteresowań na podstawie wpisanego zapytania
   if query_text:
     updated_profile = dict(current_user.interest_profile or {})
     for word in normalize_tags(query_text.split()):
@@ -279,8 +282,9 @@ def search_users():
   return jsonify(results)
 
 
-if __name__ == "_main_":
-  with app.app_context():
-    db.create_all()
-    setup_elasticsearch_index()
-  app.run(host="0.0.0.0", port=5000, debug=True)
+with app.app_context():
+  db.create_all()
+  setup_elasticsearch_index()
+
+if __name__ == "__main__":
+  app.run(host="0.0.0.0", port=5001, debug=True)
