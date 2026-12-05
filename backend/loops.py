@@ -1,7 +1,7 @@
 from collections import defaultdict
 import math
 from extensions import db
-from models import Post, User
+from models import BarterLoop, Post, User
 
 
 def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -90,8 +90,17 @@ def find_three_way_loops(
             "distance_km": dist,
         }
 
+  existing_loops = db.session.scalars(
+      db.select(BarterLoop).where(
+          BarterLoop.status.in_(["pending", "connected"])
+      )
+  ).all()
+  seen_signatures = {
+      tuple(sorted((lp.post_a_id, lp.post_b_id, lp.post_c_id)))
+      for lp in existing_loops
+  }
+
   loops = []
-  seen_signatures = set()
 
   # A = current_user; szukamy B (A -> B) oraz C (C -> A), gdzie istnieje krawędź B -> C
   outgoing_from_a = edges.get(current_user_id, {})
@@ -114,7 +123,7 @@ def find_three_way_loops(
       post_b = edge_bc["post"]
       post_c = edge_ca["post"]
 
-      # Deduplikacja po zestawie trzech ogłoszeń
+      # Deduplikacja po zestawie trzech ogłoszeń i pomijanie już otwartych pokoi
       sig = tuple(sorted((post_a.id, post_b.id, post_c.id)))
       if sig in seen_signatures:
         continue
