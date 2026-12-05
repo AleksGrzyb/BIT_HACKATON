@@ -1,5 +1,9 @@
 from collections import Counter
+import json
+import os
 import re
+import urllib.error
+import urllib.request
 
 from config import Config
 from extensions import db, es
@@ -36,64 +40,35 @@ def sync_user_aggregates(user: User) -> None:
   user.offer_types = sorted(active_types)
 
 
-def estimate_ai_points(
+def _fallback_estimate_points(
     title: str,
     description: str,
     offer_type: str,
     category: str,
     features: list[str],
 ) -> int:
-  """Wycenia ogłoszenie w punktach (1 pkt = 1 PLN) przez Gemini API
-
-  z realistycznym fallbackiem cenowym dla rynku polskiego.
-  """
-  if Config.GEMINI_API_KEY:
-    try:
-      from google import genai
-      from pydantic import BaseModel
-
-      class Valuation(BaseModel):
-        points: int
-
-      client = genai.Client(api_key=Config.GEMINI_API_KEY)
-      prompt = (
-          "Jesteś rzeczoznawcą na polskiej platformie barterowej. "
-          "Oszacuj realistyczną wartość rynkową ogłoszenia w punktach, gdzie 1 pkt = 1 PLN w Polsce.\n"
-          "Punkty odniesienia (realne ceny w PLN):\n"
-          "- Książki, drobne akcesoria, zwykłe koszulki: 15–60 pkt\n"
-          "- Markowa odzież, kurtki, buty, mały sprzęt: 80–400 pkt\n"
-          "- Elektronika (smartfony, laptopy, konsole), rowery, meble: 250–3500 pkt\n"
-          "- Proste usługi i korepetycje: 60–150 pkt za 1h (pomnóż przez liczbę godzin, jeśli podano w opisie)\n"
-          "- Usługi specjalistyczne (grafika, strony WWW, IT, sesja foto, naprawy): 200–2500 pkt\n\n"
-          f"Rodzaj: {offer_type}\n"
-          f"Kategoria: {category}\n"
-          f"Tytuł: {title}\n"
-          f"Opis: {description}\n"
-          f"Cechy: {', '.join(features) if features else 'brak'}\n"
-          "Zwróć konkretną, realistyczną liczbę punktów adekwatną do cen usług i towarów w Polsce."
-      )
-      res = client.models.generate_content(
-          model="gemini-2.5-flash",
-          contents=prompt,
-          config={
-              "response_mime_type": "application/json",
-              "response_schema": Valuation,
-              "temperature": 0.2,
-          },
-      )
-      return max(5, Valuation.model_validate_json(res.text).points)
-    except Exception:
-      pass
-
-  # Fallback heurystyczny (gdy brak klucza GEMINI_API_KEY)
+  """Realistyczny fallback heurystyczny (1 pkt = 1 PLN), gdy API Gemini jest niedostępne."""
   text = f"{title} {description}".lower()
+
+  nonsense_markers = [
+      "gratulacje",
+      "milion punktów",
+      "intronizacja",
+      "woda święcona",
+      "głowę stanu",
+      "test",
+      "asdf",
+      "qwerty",
+  ]
+  if any(marker in text for marker in nonsense_markers) or len(title.strip()) < 4:
+    return 5
 
   category_bases = {
       "ksiazka": 25,
-      "ubrania": 75,
+      "ubrania": 65,
       "edukacja": 80,
-      "elektronika": 300,
-      "uslugi_it": 250,
+      "elektronika": 280,
+      "uslugi_it": 220,
       "inne": 65 if offer_type == "usługa" else 45,
   }
   points = category_bases.get(category, 60)
@@ -112,11 +87,10 @@ def estimate_ai_points(
       "rower": 650,
       "konsola": 600,
       "ps5": 1100,
-      "strona": 500,
-      "aplikacj": 800,
+      "strona www": 500,
+      "aplikacja mobilna": 800,
       "remont": 600,
-      "samoch": 500,
-      "auto": 400,
+      "samochód": 500,
   }
   mid_value_kw = {
       "kurtk": 110,
@@ -140,12 +114,89 @@ def estimate_ai_points(
       points += val
 
   if "stan_idealny" in features:
-    points = int(points * 1.2)
+    points = int(points * 1.15)
   if "wysylka_mozliwa" in features or "online" in features:
-    points += 15
+    points += 10
 
-  points += min(len(description) // 15, 40)
-  return max(10, round(points / 5) * 5)
+  points += min(len(description.strip()) // 20, 30)
+  return max(5, round(points / 5) * 5)
+
+
+def estimate_ai_points(
+    title: str,
+    description: str,
+    offer_type: str,
+    category: str,
+    features: list[str],
+) -> int:
+  """Wycenia ogłoszenie w punktach (1 pkt = 1 PLN) przez Gemini 2.5 Flash
+
+  z realistycznym fallbackiem cenowym dla rynku polskiego.
+  """
+  api_key = getattr(Config, "GEMINI_API_KEY", None) or os.getenv("GEMINI_API_KEY")
+
+  if not api_key:
+    print("[AI WYCENA] Brak GEMINI_API_KEY — używam wyceny awaryjnej.")
+    return _fallback_estimate_points(
+        title, description, offer_type, category, features
+    )
+
+  prompt = (
+      "Jesteś rzeczoznawcą na polskiej platformie barterowej. "
+      "Oszacuj realistyczną wartość rynkową ogłoszenia w punktach, gdzie 1 pkt = 1 PLN w Polsce.\n"
+      "Punkty odniesienia (realne ceny w PLN):\n"
+      "- Żarty, memy, absurdalne ogłoszenia bez realnej wartości rynkowej (np. 'Intronizacja na króla', "
+      "'Gratulacje użytkowniku', 'Milion punktów', 'Woda święcona od Makłowicza'): 1–10 pkt\n"
+      "- Książki, drobne akcesoria, zwykłe koszulki: 15–60 pkt\n"
+      "- Markowa odzież, kurtki, buty, mały sprzęt: 80–400 pkt\n"
+      "- Elektronika (smartfony, laptopy, konsole), rowery, meble: 250–3500 pkt\n"
+      "- Proste usługi i korepetycje: 60–150 pkt za 1h (pomnóż przez liczbę godzin, jeśli podano w opisie)\n"
+      "- Usługi specjalistyczne (grafika, strony WWW, IT, sesja foto, naprawy): 200–2500 pkt\n\n"
+      f"Rodzaj: {offer_type}\n"
+      f"Kategoria: {category}\n"
+      f"Tytuł: {title}\n"
+      f"Opis: {description or 'brak'}\n"
+      f"Cechy: {', '.join(features) if features else 'brak'}\n\n"
+      "Zwróć WYŁĄCZNIE poprawny obiekt JSON w formacie: {\"points\": 75}"
+  )
+
+  url = (
+      "https://generativelanguage.googleapis.com/v1beta/models/"
+      f"gemini-2.5-flash:generateContent?key={api_key}"
+  )
+  payload = {
+      "contents": [{"parts": [{"text": prompt}]}],
+      "generationConfig": {
+          "temperature": 0.2,
+          "responseMimeType": "application/json",
+      },
+  }
+
+  try:
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=8) as resp:
+      body = json.loads(resp.read().decode("utf-8"))
+
+    raw_text = body["candidates"][0]["content"]["parts"][0]["text"]
+    parsed = json.loads(raw_text)
+    points = int(round(float(parsed["points"])))
+    print(f"[AI WYCENA] Gemini dla '{title}' -> {points} pkt")
+    return max(1, min(points, 50000))
+
+  except urllib.error.HTTPError as exc:
+    err_body = exc.read().decode("utf-8", errors="ignore")
+    print(f"[AI WYCENA] Błąd HTTP {exc.code} z Gemini: {err_body}")
+  except Exception as exc:
+    print(f"[AI WYCENA] Błąd połączenia z Gemini ({exc}) — używam fallbacku.")
+
+  return _fallback_estimate_points(
+      title, description, offer_type, category, features
+  )
 
 
 def setup_elasticsearch_indices() -> None:
