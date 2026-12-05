@@ -9,4 +9,12 @@ class Base(DeclarativeBase):
 
 
 db = SQLAlchemy(model_class=Base)
-es = Elasticsearch(Config.ELASTICSEARCH_URL)
+
+es = (
+    Elasticsearch(
+        Config.ELASTICSEARCH_URL,
+        basic_auth=(Config.ELASTIC_USER, Config.ELASTIC_PASSWORD),
+    )
+    if Config.ELASTIC_PASSWORD
+    else Elasticsearch(Config.ELASTICSEARCH_URL)
+)
