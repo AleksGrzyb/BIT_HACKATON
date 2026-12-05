@@ -4,11 +4,13 @@ import os
 import re
 import urllib.error
 import urllib.request
-
+from geopy.exc import GeocoderServiceError, GeocoderTimedOut
+from geopy.geocoders import Nominatim
 from config import Config
 from extensions import db, es
 from models import Post, User
 
+geolocator = Nominatim(user_agent="Binnedit")
 
 def normalize_offer_type(raw_type: str | None) -> str:
   """Ujednolica typ oferty do jednej z dwóch wartości: 'produkt' lub 'usługa'."""
@@ -266,6 +268,15 @@ def setup_elasticsearch_indices() -> None:
         },
     )
 
+def get_city_coordinates(city: str) -> tuple[float, float] | None:
+  try:
+    # Tip: add country_codes="pl" if you want to restrict results to Poland
+    location = geolocator.geocode(city.strip(), timeout=5)
+    if location:
+      return (location.latitude, location.longitude)
+    return None
+  except (GeocoderTimedOut, GeocoderServiceError):
+    return None
 
 def sync_documents_to_es(user: User, post: Post | None = None) -> None:
   """Aktualizuje profil użytkownika oraz opcjonalnie konkretne ogłoszenie w Elasticsearch."""

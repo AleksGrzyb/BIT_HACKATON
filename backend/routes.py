@@ -7,7 +7,7 @@ from search import (
     normalize_offer_type,
     normalize_tags,
     sync_documents_to_es,
-    sync_user_aggregates,
+    sync_user_aggregates, get_city_coordinates,
 )
 
 main_bp = Blueprint("main", __name__)
@@ -64,7 +64,19 @@ def preview_ai_valuation():
   )
   return jsonify({"ai_points": points, "offer_type": offer_type})
 
+@main_bp.route("/geocode", methods=["POST"])
+def geocode_city():
+  data = request.get_json(silent=True) or {}
+  city = (data.get("city") or "").strip()
+  if not city:
+    return jsonify({"error": "City is required"}), 400
 
+  coords = get_city_coordinates(city)
+  if coords is None:
+    return jsonify({"error": f"City '{city}' not found"}), 404
+
+  lat, lon = coords
+  return jsonify({"city": city, "lat": lat, "lon": lon})
 @main_bp.route("/users/<int:user_id>/posts", methods=["POST"])
 def create_post(user_id: int):
   user = db.get_or_404(User, user_id)
