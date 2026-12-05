@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barter MVP — Wycena AI & Pętle 3-osobowe</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --card: #ffffff;
+      --border: #dfe4ec;
+      --text: #1b2432;
+      --muted: #606f85;
+      --primary: #0f62fe;
+      --primary-hover: #0353e9;
+      --teal: #007d79;
+      --green-bg: #defbe6;
+      --green-text: #0e6027;
+      --purple-bg: #f6f2ff;
+      --purple-text: #491d8b;
+      --amber-bg: #fff8e1;
+      --amber-text: #7a4f01;
+      --red: #da1e28;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      background: #161616;
+      color: #fff;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .toolbar select, .toolbar input, .toolbar button {
+      padding: 7px 11px;
+      border-radius: 6px;
+      border: 1px solid #393939;
+      font-size: 13px;
+    }
+    .toolbar select, .toolbar input {
+      background: #262626;
+      color: #fff;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--primary);
+      color: #fff;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.secondary { background: #e5e9f0; color: var(--text); }
+    button.secondary:hover { background: #d5dce6; }
+    button.teal { background: var(--teal); color: #fff; }
+    button.danger { background: var(--red); color: #fff; }
+    button.sm { padding: 5px 9px; font-size: 12px; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 340px 1fr 410px;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1560px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1180px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel h3 {
+      margin: 16px 0 8px;
+      font-size: 14px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin: 10px 0 4px;
+      color: var(--muted);
+    }
+    input[type="text"], input[type="number"], textarea, select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { resize: vertical; min-height: 62px; }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+    .row > * { flex: 1; }
+
+    .checks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 4px;
+      font-size: 12px;
+    }
+    .checks label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin: 0;
+      color: var(--text);
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .ai-box {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--purple-bg);
+      border: 1px solid #d4bbff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 2px;
+    }
+    .meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: #edf1f7;
+      color: #2c3a4f;
+    }
+    .badge.blue { background: #d0e2ff; color: #002d9c; }
+    .badge.amber { background: var(--amber-bg); color: var(--amber-text); }
+    .badge.green { background: var(--green-bg); color: var(--green-text); }
+    .badge.purple { background: var(--purple-bg); color: var(--purple-text); }
+
+    .points-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #fafbfc;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+
+    .leg {
+      padding: 7px 9px;
+      border-left: 3px solid var(--primary);
+      background: #f8fafd;
+      margin-bottom: 6px;
+      border-radius: 0 6px 6px 0;
+      font-size: 12.5px;
+    }
+    .leg.mine { border-left-color: var(--teal); background: #f0fbfa; }
+
+    .chat-box {
+      margin-top: 8px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+    .chat-messages {
+      max-height: 150px;
+      overflow-y: auto;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 6px;
+      font-size: 12px;
+    }
+    .chat-msg { margin-bottom: 5px; }
+    .chat-msg strong { color: var(--primary); }
+
+    .toast {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      background: #161616;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      display: none;
+      z-index: 50;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🔄 Barter MVP — Wycena AI & Pętle 3-osobowe</h1>
+    <div class="toolbar">
+      <span style="font-size:12px; color:#c6c6c6;">Aktywny profil:</span>
+      <select id="currentUserSelect" onchange="onUserChange()"></select>
+      <button class="secondary sm" onclick="toggleNewUserForm()">+ Nowy user</button>
+      <button class="teal sm" onclick="seedDemoLoop()">⚡ Wgraj scenariusz demo (3 osoby + pętla)</button>
+    </div>
+  </header>
+
+  <div id="newUserBar" style="display:none; background:#262626; color:#fff; padding:10px 20px;">
+    <div class="toolbar" style="max-width:1560px; margin:0 auto;">
+      <input type="text" id="newUserName" placeholder="Imię (np. Marek)" />
+      <input type="text" id="newUserCity" value="Katowice" placeholder="Miasto" />
+      <input type="number" step="0.0001" id="newUserLat" value="50.2649" placeholder="Lat" style="width:110px;" />
+      <input type="number" step="0.0001" id="newUserLon" value="19.0238" placeholder="Lon" style="width:110px;" />
+      <button onclick="createUser()">Zapisz użytkownika</button>
+    </div>
+  </div>
+
+  <main class="grid">
+    <!-- KOLUMNA 1: DODAWANIE OGŁOSZENIA + WYCENA AI -->
+    <section class="panel">
+      <h2>1. Dodaj ogłoszenie</h2>
+
+      <label>Tytuł oferty</label>
+      <input type="text" id="postTitle" placeholder="np. Rower miejski Kross lub Korepetycje z Pythona 2h" oninput="scheduleAiEstimate()" />
+
+      <label>Opis (wpływa na wycenę AI)</label>
+      <textarea id="postDesc" placeholder="Stan, marka, zakres usługi..." oninput="scheduleAiEstimate()"></textarea>
+
+      <div class="row">
+        <div>
+          <label>Rodzaj</label>
+          <select id="postType" onchange="scheduleAiEstimate()">
+            <option value="produkt">Produkt</option>
+            <option value="usługa">Usługa</option>
+          </select>
+        </div>
+        <div>
+          <label>Kategoria</label>
+          <select id="postCategory" onchange="scheduleAiEstimate()">
+            <option value="ubrania">Ubrania</option>
+            <option value="elektronika">Elektronika</option>
+            <option value="ksiazka">Książki</option>
+            <option value="edukacja">Edukacja</option>
+            <option value="uslugi_it">Usługi IT</option>
+            <option value="inne">Inne</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Tagi (po przecinku — kluczowe dla dopasowania pętli!)</label>
+      <input type="text" id="postTags" placeholder="np. rower, sport, miejski" />
+
+      <label>Forma wymiany</label>
+      <div class="checks">
+        <label><input type="checkbox" name="exMode" value="item_points" checked /> Punkty / Przedmiot</label>
+        <label><input type="checkbox" name="exMode" value="service" /> Usługa</label>
+        <label><input type="checkbox" name="exMode" value="free" /> Za darmo (0 pkt)</label>
+      </div>
+
+      <label>Cechy dodatkowe</label>
+      <div class="checks">
+        <label><input type="checkbox" name="feat" value="stan_idealny" onchange="scheduleAiEstimate()" /> Stan idealny</label>
+        <label><input type="checkbox" name="feat" value="wysylka_mozliwa" onchange="scheduleAiEstimate()" /> Wysyłka możliwa</label>
+        <label><input type="checkbox" name="feat" value="online" onchange="scheduleAiEstimate()" /> Online</label>
+      </div>
+
+      <div class="ai-box">
+        <div>
+          <div style="font-size:11px; color:var(--purple-text); font-weight:700;">🤖 WYCENA GEMINI AI (1 pkt = 1 PLN)</div>
+          <div id="aiEstimateLabel" style="font-size:16px; font-weight:800; color:var(--purple-text);">— pkt</div>
+        </div>
+        <div style="display:flex; gap:5px;">
+          <button type="button" class="secondary sm" onclick="fetchAiEstimate()">Przelicz</button>
+          <button type="button" class="sm" onclick="applyAiPoints()">Użyj</button>
+        </div>
+      </div>
+
+      <label>Twoja wycena punktowa (pkt)</label>
+      <input type="number" id="userPointsInput" value="100" min="0" />
+
+      <button style="width:100%; margin-top:14px;" onclick="submitPost()">Opublikuj ogłoszenie</button>
+
+      <h3>Profil aktywnego użytkownika</h3>
+      <div id="userProfileBox" class="card" style="font-size:12px; background:#fafbfc;"></div>
+    </section>
+
+    <!-- KOLUMNA 2: WYSZUKIWARKA ELASTICSEARCH -->
+    <section class="panel">
+      <h2>2. Wyszukiwarka (Elasticsearch)</h2>
+      <p style="font-size:12px; color:var(--muted); margin-top:-6px;">
+        Każde wyszukanie frazy zapisuje słowa w <code>interest_profile</code> aktywnego użytkownika i zasila algorytm pętli 3-osobowych.
+      </p>
+
+      <div class="row">
+        <input type="text" id="searchQuery" placeholder="Czego szukasz? (np. rower, gitara, aparat...)" onkeydown="if(event.key==='Enter') runSearch()" />
+        <button class="teal" style="flex:0 0 auto;" onclick="runSearch()">Szukaj</button>
+      </div>
+
+      <div class="row" style="margin-top:8px;">
+        <select id="searchTarget" onchange="runSearch()">
+          <option value="posts">Szukaj ogłoszeń</option>
+          <option value="users">Szukaj użytkowników</option>
+        </select>
+        <select id="searchType" onchange="runSearch()">
+          <option value="">Wszystkie typy</option>
+          <option value="produkt">Tylko produkty</option>
+          <option value="usługa">Tylko usługi</option>
+        </select>
+        <select id="searchCategory" onchange="runSearch()">
+          <option value="">Wszystkie kategorie</option>
+          <option value="ubrania">Ubrania</option>
+          <option value="elektronika">Elektronika</option>
+          <option value="ksiazka">Książki</option>
+          <option value="edukacja">Edukacja</option>
+          <option value="uslugi_it">Usługi IT</option>
+          <option value="inne">Inne</option>
+        </select>
+        <input type="number" id="searchRadius" value="50" min="1" max="500" title="Promień w km" style="max-width:85px;" />
+      </div>
+
+      <div id="searchResults" style="margin-top:14px;"></div>
+    </section>
+
+    <!-- KOLUMNA 3: PĘTLE 3-OSOBOWE (A -> B -> C -> A) -->
+    <section class="panel">
+      <h2>
+        <span>3. Pętle barterowe 3-osobowe</span>
+        <button class="secondary sm" onclick="loadLoops()">Odśwież</button>
+      </h2>
+
+      <h3>Aktywne pokoje wymiany (3/3)</h3>
+      <div id="activeLoopsContainer"></div>
+
+      <h3>Wykryte trójkąty (A → B → C → A)</h3>
+      <div id="detectedLoopsContainer"></div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let usersCache = [];
+    let lastAiPoints = null;
+    let aiTimer = null;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = "none"; }, 3200);
+    }
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function getCurrentUserId() {
+      return Number(document.getElementById("currentUserSelect").value);
+    }
+
+    function toggleNewUserForm() {
+      const bar = document.getElementById("newUserBar");
+      bar.style.display = bar.style.display === "none" ? "block" : "none";
+    }
+
+    async function loadUsers(selectId = null) {
+      const res = await fetch("/users");
+      usersCache = await res.json();
+      const sel = document.getElementById("currentUserSelect");
+      const prev = selectId || Number(sel.value);
+
+      sel.innerHTML = usersCache.map(u =>
+        `<option value="${u.id}">#${u.id} ${esc(u.name)} (${esc(u.city)})</option>`
+      ).join("");
+
+      if (prev && usersCache.some(u => u.id === prev)) {
+        sel.value = String(prev);
+      }
+      renderCurrentUserSummary();
+    }
+
+    function renderCurrentUserSummary() {
+      const uid = getCurrentUserId();
+      const u = usersCache.find(x => x.id === uid);
+      const box = document.getElementById("userProfileBox");
+      if (!u) {
+        box.innerHTML = "Brak użytkowników. Kliknij <b>Wgraj scenariusz demo</b> u góry.";
+        return;
+      }
+      box.innerHTML = `
+        <div><strong>${esc(u.name)}</strong> • ${esc(u.city)}</div>
+        <div style="margin-top:4px;"><b>Tagi aktywnych ofert:</b> ${esc(JSON.stringify(u.post_tags || {}))}</div>
+        <div style="margin-top:2px;"><b>Typy ofert:</b> ${esc((u.offer_types || []).join(", ") || "brak")}</div>
+      `;
+    }
+
+    async function onUserChange() {
+      renderCurrentUserSummary();
+      await Promise.all([runSearch(), loadLoops()]);
+    }
+
+    async function createUser() {
+      const name = document.getElementById("newUserName").value.trim();
+      if (!name) return showToast("Podaj imię użytkownika");
+      const res = await fetch("/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          city: document.getElementById("newUserCity").value.trim() || "Katowice",
+          lat: Number(document.getElementById("newUserLat").value),
+          lon: Number(document.getElementById("newUserLon").value)
+        })
+      });
+      const created = await res.json();
+      document.getElementById("newUserName").value = "";
+      document.getElementById("newUserBar").style.display = "none";
+      await loadUsers(created.id);
+      await onUserChange();
+      showToast(`Dodano użytkownika ${created.name}`);
+    }
+
+    // --- WYCENA AI ---
+    function scheduleAiEstimate() {
+      clearTimeout(aiTimer);
+      aiTimer = setTimeout(fetchAiEstimate, 600);
+    }
+
+    async function fetchAiEstimate() {
+      const title = document.getElementById("postTitle").value.trim();
+      if (!title) {
+        document.getElementById("aiEstimateLabel").textContent = "— pkt";
+        return;
+      }
+      document.getElementById("aiEstimateLabel").textContent = "Szacuję...";
+      const features = Array.from(document.querySelectorAll('input[name="feat"]:checked')).map(c => c.value);
+
+      const res = await fetch("/estimate-points", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description: document.getElementById("postDesc").value,
+          offer_type: document.getElementById("postType").value,
+          category: document.getElementById("postCategory").value,
+          features
+        })
+      });
+      const data = await res.json();
+      lastAiPoints = data.ai_points;
+      document.getElementById("aiEstimateLabel").textContent = `${data.ai_points} pkt`;
+    }
+
+    function applyAiPoints() {
+      if (lastAiPoints !== null) {
+        document.getElementById("userPointsInput").value = lastAiPoints;
+      }
+    }
+
+    async function submitPost() {
+      const uid = getCurrentUserId();
+      if (!uid) return showToast("Najpierw wybierz lub utwórz użytkownika");
+      const title = document.getElementById("postTitle").value.trim();
+      if (!title) return showToast("Wpisz tytuł ogłoszenia");
+
+      const exchange_modes = Array.from(document.querySelectorAll('input[name="exMode"]:checked')).map(c => c.value);
+      const features = Array.from(document.querySelectorAll('input[name="feat"]:checked')).map(c => c.value);
+      const tags = document.getElementById("postTags").value.split(",").map(s => s.trim()).filter(Boolean);
+
+      const res = await fetch(`/users/${uid}/posts`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          description: document.getElementById("postDesc").value,
+          offer_type: document.getElementById("postType").value,
+          category: document.getElementById("postCategory").value,
+          tags,
+          exchange_modes,
+          features,
+          user_points: Number(document.getElementById("userPointsInput").value),
+          ai_points: lastAiPoints
+        })
+      });
+      const post = await res.json();
+      document.getElementById("postTitle").value = "";
+      document.getElementById("postDesc").value = "";
+      document.getElementById("postTags").value = "";
+      lastAiPoints = null;
+      document.getElementById("aiEstimateLabel").textContent = "— pkt";
+
+      await loadUsers(uid);
+      await loadLoops();
+      showToast(`Dodano: ${post.title} (AI: ${post.ai_points} pkt)`);
+    }
+
+    // --- WYSZUKIWARKA ---
+    async function runSearch() {
+      const uid = getCurrentUserId();
+      if (!uid) return;
+
+      const params = new URLSearchParams({
+        user_id: uid,
+        target: document.getElementById("searchTarget").value,
+        q: document.getElementById("searchQuery").value.trim(),
+        offer_type: document.getElementById("searchType").value,
+        category: document.getElementById("searchCategory").value,
+        radius: document.getElementById("searchRadius").value || "50"
+      });
+
+      const res = await fetch(`/search?${params.toString()}`);
+      const items = await res.json();
+      const box = document.getElementById("searchResults");
+
+      if (!items.length) {
+        box.innerHTML = `<div class="meta">Brak wyników w zadanym promieniu.</div>`;
+        await loadLoops();
+        return;
+      }
+
+      if (document.getElementById("searchTarget").value === "users") {
+        box.innerHTML = items.map(u => `
+          <div class="card">
+            <div class="card-title">${esc(u.name)}</div>
+            <div class="meta">${esc(u.city)} • ${u.distance_km} km • Score: ${u.score}</div>
+            <div class="badges">${(u.offer_types || []).map(t => `<span class="badge blue">${esc(t)}</span>`).join("")}</div>
+          </div>
+        `).join("");
+        return;
+      }
+
+      box.innerHTML = items.map(p => {
+        const diff = p.user_points - p.ai_points;
+        const diffText = Math.abs(diff) <= 15
+          ? "Okazja / Zgodna z AI"
+          : (diff > 0 ? `+${diff} pkt względem AI` : `${diff} pkt (taniej niż AI)`);
+
+        return `
+          <div class="card">
+            <div class="card-title">${esc(p.title)}</div>
+            <div class="meta">Wystawia: ${esc(p.seller_name)} (${esc(p.city)} • ${p.distance_km} km)</div>
+            <div class="badges">
+              <span class="badge blue">${esc(p.offer_type.toUpperCase())}</span>
+              <span class="badge">${esc(p.category)}</span>
+              <span class="badge green">Score: ${p.score}</span>
+            </div>
+            <div class="points-bar">
+              <span>👤 Użytkownik: <b>${p.user_points} pkt</b></span>
+              <span>🤖 AI: <b>${p.ai_points} pkt</b></span>
+            </div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="badge purple">${diffText}</span>
+              <button class="danger sm" onclick="completePost(${p.post_id})">Zakończ wymianę</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      // Odśwież pętle, ponieważ wyszukiwanie mogło dodać nowy tag do interest_profile
+      await loadLoops();
+    }
+
+    async function completePost(postId) {
+      await fetch(`/posts/${postId}/completed`, { method: "PATCH" });
+      showToast("Ogłoszenie oznaczone jako zakończone");
+      await runSearch();
+      await loadLoops();
+    }
+
+    // --- PĘTLE 3-OSOBOWE ---
+    async function loadLoops() {
+      const uid = getCurrentUserId();
+      if (!uid) return;
+      const radius = document.getElementById("searchRadius").value || "50";
+      const res = await fetch(`/users/${uid}/loops?radius=${radius}`);
+      const data = await res.json();
+
+      renderActiveLoops(data.active_loops || [], uid);
+      renderDetectedLoops(data.detected_loops || [], uid);
+    }
+
+    function renderDetectedLoops(loops, uid) {
+      const container = document.getElementById("detectedLoopsContainer");
+      if (!loops.length) {
+        container.innerHTML = `<div class="meta">Brak wykrytych pętli 3-osobowych dla tego użytkownika. Wyszukaj frazę pasującą do cudzej oferty lub kliknij <b>Wgraj scenariusz demo</b>.</div>`;
+        return;
+      }
+
+      container.innerHTML = loops.map((lp, idx) => {
+        const net = lp.net_points[String(uid)] ?? 0;
+        const netLabel = net >= 0 ? `+${net} pkt bilansu` : `${net} pkt bilansu`;
+        const legA = lp.legs[0];
+        const legB = lp.legs[1];
+        const legC = lp.legs[2];
+
+        const payload = JSON.stringify({
+          user_a_id: legA.from_user.id,
+          user_b_id: legB.from_user.id,
+          user_c_id: legC.from_user.id,
+          post_a_id: legA.post.id,
+          post_b_id: legB.post.id,
+          post_c_id: legC.post.id
+        }).replace(/"/g, "&quot;");
+
+        return `
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong>Trójkąt #${idx + 1} (Score: ${lp.loop_score})</strong>
+              <span class="badge ${lp.is_balanced ? "green" : "amber"}">
+                Rozpiętość: ${lp.point_spread} pkt • ${netLabel}
+              </span>
+            </div>
+            ${lp.legs.map(leg => `
+              <div class="leg ${leg.from_user.id === uid || leg.to_user.id === uid ? "mine" : ""}">
+                <b>${esc(leg.from_user.name)}</b> ➔ <b>${esc(leg.to_user.name)}</b> (${leg.distance_km} km)<br/>
+                Oferta: <b>${esc(leg.post.title)}</b> (${leg.post.points} pkt / AI: ${leg.post.ai_points} pkt)
+              </div>
+            `).join("")}
+            <button style="width:100%; margin-top:6px;" onclick='proposeLoop(${payload})'>
+              🔗 Zaproponuj wymianę trójstronną
+            </button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function proposeLoop(payload) {
+      const res = await fetch("/loops/propose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        showToast("Utworzono propozycję pętli 3-osobowej!");
+        await loadLoops();
+      }
+    }
+
+    async function renderActiveLoops(loops, uid) {
+      const container = document.getElementById("activeLoopsContainer");
+      if (!loops.length) {
+        container.innerHTML = `<div class="meta">Brak aktywnych pokoi wymiany trójstronnej.</div>`;
+        return;
+      }
+
+      container.innerHTML = loops.map(lp => {
+        const myAccepted = lp.approvals[String(uid)];
+        const statusBadge = lp.status === "connected"
+          ? `<span class="badge green">POŁĄCZONO (3/3)</span>`
+          : (lp.status === "completed"
+              ? `<span class="badge">ZAKOŃCZONA</span>`
+              : `<span class="badge amber">OCZEKUJE NA ZGODY</span>`);
+
+        const approvalsHtml = lp.participants.map(p => {
+          const ok = lp.approvals[String(p.id)];
+          return `<span class="badge ${ok ? "green" : ""}">${ok ? "✅" : "⏳"} ${esc(p.name)}</span>`;
+        }).join("");
+
+        return `
+          <div class="card" style="border-color:#b6c6e3;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+              <strong>Pokój wymiany #${lp.loop_id}</strong>
+              ${statusBadge}
+            </div>
+            <div class="badges">${approvalsHtml}</div>
+            <div class="meta">
+              Przedmioty: ${lp.posts.map(p => `<b>${esc(p.title)}</b>`).join(" • ")}
+            </div>
+
+            <div style="display:flex; gap:6px; margin-bottom:6px;">
+              ${!myAccepted && lp.status === "pending"
+                ? `<button class="teal sm" onclick="acceptLoop(${lp.loop_id})">✅ Akceptuj jako ${esc(usersCache.find(u=>u.id===uid)?.name || "")}</button>`
+                : ""}
+              ${lp.status === "connected"
+                ? `<button class="danger sm" onclick="completeLoop(${lp.loop_id})">🏁 Finalizuj wymianę (zamknij 3 oferty)</button>`
+                : ""}
+            </div>
+
+            <div class="chat-box">
+              <div id="chat-msgs-${lp.loop_id}" class="chat-messages">Ładowanie wiadomości...</div>
+              <div class="row">
+                <input type="text" id="chat-input-${lp.loop_id}" placeholder="Wiadomość do całej trójki..." onkeydown="if(event.key==='Enter') sendLoopMsg(${lp.loop_id})" />
+                <button class="sm" style="flex:0 0 auto;" onclick="sendLoopMsg(${lp.loop_id})">Wyślij</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      for (const lp of loops) {
+        fetchLoopMessages(lp.loop_id);
+      }
+    }
+
+    async function acceptLoop(loopId) {
+      const uid = getCurrentUserId();
+      await fetch(`/loops/${loopId}/accept`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: uid })
+      });
+      showToast("Zaakceptowano udział w pętli!");
+      await loadLoops();
+    }
+
+    async function completeLoop(loopId) {
+      await fetch(`/loops/${loopId}/completed`, { method: "PATCH" });
+      showToast("Wymiana trójstronna zakończona! Oferty usunięte z indeksu.");
+      await loadUsers(getCurrentUserId());
+      await Promise.all([runSearch(), loadLoops()]);
+    }
+
+    async function fetchLoopMessages(loopId) {
+      const res = await fetch(`/loops/${loopId}/messages`);
+      const msgs = await res.json();
+      const box = document.getElementById(`chat-msgs-${loopId}`);
+      if (!box) return;
+      box.innerHTML = msgs.map(m =>
+        `<div class="chat-msg"><strong>${esc(m.sender_name)}:</strong> ${esc(m.body)}</div>`
+      ).join("") || `<div class="meta">Brak wiadomości.</div>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function sendLoopMsg(loopId) {
+      const input = document.getElementById(`chat-input-${loopId}`);
+      const body = input.value.trim();
+      if (!body) return;
+      await fetch(`/loops/${loopId}/messages`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sender_id: getCurrentUserId(), body })
+      });
+      input.value = "";
+      await fetchLoopMessages(loopId);
+    }
+
+    // --- 1-CLICK DEMO SEEDER ---
+    async function seedDemoLoop() {
+      showToast("Tworzę 3 użytkowników, ogłoszenia i profile zainteresowań...");
+      const demoSpec = [
+        {
+          name: "Anastazja", lat: 50.2649, lon: 19.0238,
+          post: { title: "Rower miejski Kross", description: "Sprawny rower miejski z koszykiem, stan bardzo dobry", offer_type: "produkt", category: "inne", tags: ["rower", "sport"], user_points: 300, ai_points: 310 },
+          wantsQuery: "gitara"
+        },
+        {
+          name: "Bartek", lat: 50.2584, lon: 19.0275,
+          post: { title: "Gitara akustyczna Yamaha F310", description: "Nowe struny, pokrowiec w zestawie", offer_type: "produkt", category: "inne", tags: ["gitara", "muzyka"], user_points: 320, ai_points: 325 },
+          wantsQuery: "aparat"
+        },
+        {
+          name: "Celina", lat: 50.2610, lon: 19.0190,
+          post: { title: "Aparat cyfrowy Canon EOS", description: "Lustrzanka z obiektywem kitowym i torbą", offer_type: "produkt", category: "elektronika", tags: ["aparat", "foto"], user_points: 290, ai_points: 300 },
+          wantsQuery: "rower"
+        }
+      ];
+
+      let firstUserId = null;
+      for (const item of demoSpec) {
+        const uRes = await fetch("/users", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: item.name, city: "Katowice", lat: item.lat, lon: item.lon })
+        });
+        const user = await uRes.json();
+        if (!firstUserId) firstUserId = user.id;
+
+        await fetch(`/users/${user.id}/posts`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...item.post,
+            exchange_modes: ["item_points"],
+            features: ["stan_idealny"]
+          })
+        });
+
+        // Symulacja wyszukiwania, aby zbudować interest_profile potrzebny do domknięcia pętli
+        await fetch(`/search?user_id=${user.id}&q=${encodeURIComponent(item.wantsQuery)}`);
+      }
+
+      await loadUsers(firstUserId);
+      await onUserChange();
+      showToast("Gotowe! Wykryto pętlę Anastazja → Bartek → Celina → Anastazja.");
+    }
+
+    (async function init() {
+      await loadUsers();
+      if (usersCache.length) {
+        await onUserChange();
+      }
+    })();
+  </script>
+</body>
+</html>

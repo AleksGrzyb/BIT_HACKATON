@@ -1,6 +1,7 @@
 from extensions import db
 from flask import Blueprint, jsonify, render_template, request
-from models import Post, User
+from loops import find_three_way_loops
+from models import BarterLoop, LoopMessage, Post, User
 from search import (
     estimate_ai_points,
     execute_search,
@@ -186,3 +187,198 @@ def search():
       radius_km=radius_km,
   )
   return jsonify(results)
+
+
+# --- PĘTLE BARTEROWE 3-OSOBOWE (A -> B -> C -> A) ---
+
+
+@main_bp.route("/users/<int:user_id>/loops", methods=["GET"])
+def get_user_loops(user_id: int):
+  db.get_or_404(User, user_id)
+  radius = request.args.get("radius", default=50.0, type=float)
+  detected = find_three_way_loops(current_user_id=user_id, max_radius_km=radius)
+
+  active_loops = db.session.scalars(
+      db.select(BarterLoop).where(
+          (BarterLoop.user_a_id == user_id)
+          | (BarterLoop.user_b_id == user_id)
+          | (BarterLoop.user_c_id == user_id)
+      )
+  ).all()
+
+  serialized_active = []
+  for lp in active_loops:
+    users = {
+        u.id: u.name
+        for u in db.session.scalars(
+            db.select(User).where(
+                User.id.in_([lp.user_a_id, lp.user_b_id, lp.user_c_id])
+            )
+        ).all()
+    }
+    posts = {
+        p.id: p.title
+        for p in db.session.scalars(
+            db.select(Post).where(
+                Post.id.in_([lp.post_a_id, lp.post_b_id, lp.post_c_id])
+            )
+        ).all()
+    }
+    serialized_active.append({
+        "loop_id": lp.id,
+        "status": lp.status,
+        "participants": [
+            {"id": lp.user_a_id, "name": users.get(lp.user_a_id, "")},
+            {"id": lp.user_b_id, "name": users.get(lp.user_b_id, "")},
+            {"id": lp.user_c_id, "name": users.get(lp.user_c_id, "")},
+        ],
+        "posts": [
+            {"id": lp.post_a_id, "title": posts.get(lp.post_a_id, "")},
+            {"id": lp.post_b_id, "title": posts.get(lp.post_b_id, "")},
+            {"id": lp.post_c_id, "title": posts.get(lp.post_c_id, "")},
+        ],
+        "approvals": {
+            str(lp.user_a_id): lp.accepted_a,
+            str(lp.user_b_id): lp.accepted_b,
+            str(lp.user_c_id): lp.accepted_c,
+        },
+    })
+
+  return jsonify(
+      {"detected_loops": detected, "active_loops": serialized_active}
+  )
+
+
+@main_bp.route("/loops/propose", methods=["POST"])
+def propose_loop():
+  data = request.get_json()
+  user_a_id = int(data["user_a_id"])
+  user_b_id = int(data["user_b_id"])
+  user_c_id = int(data["user_c_id"])
+
+  loop = BarterLoop(
+      user_a_id=user_a_id,
+      user_b_id=user_b_id,
+      user_c_id=user_c_id,
+      post_a_id=int(data["post_a_id"]),
+      post_b_id=int(data["post_b_id"]),
+      post_c_id=int(data["post_c_id"]),
+      accepted_a=True,
+      accepted_b=False,
+      accepted_c=False,
+      status="pending",
+  )
+  db.session.add(loop)
+  db.session.flush()
+
+  db.session.add(
+      LoopMessage(
+          loop_id=loop.id,
+          sender_id=user_a_id,
+          body="Zaproponowałem wymianę trójstronną! Potwierdźcie udział, aby połączyć nasze oferty.",
+      )
+  )
+  db.session.commit()
+  return jsonify({"loop_id": loop.id, "status": loop.status}), 201
+
+
+@main_bp.route("/loops/<int:loop_id>/accept", methods=["POST"])
+def accept_loop(loop_id: int):
+  loop = db.get_or_404(BarterLoop, loop_id)
+  data = request.get_json()
+  user_id = int(data["user_id"])
+
+  if not loop.is_participant(user_id):
+    return jsonify({"error": "Brak uprawnień do tej pętli"}), 403
+
+  if user_id == loop.user_a_id:
+    loop.accepted_a = True
+  elif user_id == loop.user_b_id:
+    loop.accepted_b = True
+  elif user_id == loop.user_c_id:
+    loop.accepted_c = True
+
+  if loop.accepted_a and loop.accepted_b and loop.accepted_c:
+    loop.status = "connected"
+    db.session.add(
+        LoopMessage(
+            loop_id=loop.id,
+            sender_id=user_id,
+            body="Wszyscy 3 uczestnicy zaakceptowali wymianę! Możecie ustalić szczegóły przekazania.",
+        )
+    )
+
+  db.session.commit()
+  return jsonify({
+      "loop_id": loop.id,
+      "status": loop.status,
+      "approvals": {
+          str(loop.user_a_id): loop.accepted_a,
+          str(loop.user_b_id): loop.accepted_b,
+          str(loop.user_c_id): loop.accepted_c,
+      },
+  })
+
+
+@main_bp.route("/loops/<int:loop_id>/completed", methods=["PATCH"])
+def complete_loop(loop_id: int):
+  loop = db.get_or_404(BarterLoop, loop_id)
+  loop.status = "completed"
+
+  posts = db.session.scalars(
+      db.select(Post).where(
+          Post.id.in_([loop.post_a_id, loop.post_b_id, loop.post_c_id])
+      )
+  ).all()
+  for post in posts:
+    post.status = "completed"
+    sync_user_aggregates(post.seller)
+
+  db.session.commit()
+
+  for post in posts:
+    sync_documents_to_es(post.seller, post)
+
+  return jsonify({"loop_id": loop.id, "status": loop.status})
+
+
+@main_bp.route("/loops/<int:loop_id>/messages", methods=["GET", "POST"])
+def loop_chat(loop_id: int):
+  loop = db.get_or_404(BarterLoop, loop_id)
+
+  if request.method == "POST":
+    data = request.get_json()
+    sender_id = int(data["sender_id"])
+    if not loop.is_participant(sender_id):
+      return jsonify({"error": "Brak dostępu do tego pokoju"}), 403
+
+    msg = LoopMessage(
+        loop_id=loop.id, sender_id=sender_id, body=data["body"].strip()
+    )
+    db.session.add(msg)
+    db.session.commit()
+    return jsonify({"id": msg.id}), 201
+
+  messages = db.session.scalars(
+      db.select(LoopMessage)
+      .where(LoopMessage.loop_id == loop.id)
+      .order_by(LoopMessage.created_at.asc())
+  ).all()
+  users = {
+      u.id: u.name
+      for u in db.session.scalars(
+          db.select(User).where(
+              User.id.in_([loop.user_a_id, loop.user_b_id, loop.user_c_id])
+          )
+      ).all()
+  }
+  return jsonify([
+      {
+          "id": m.id,
+          "sender_id": m.sender_id,
+          "sender_name": users.get(m.sender_id, "Użytkownik"),
+          "body": m.body,
+          "created_at": m.created_at.isoformat(),
+      }
+      for m in messages
+  ])
