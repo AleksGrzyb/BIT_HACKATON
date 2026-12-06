@@ -29,6 +29,7 @@ FRONTEND_ROUTES = {
     "/login": ("view_login", "login.html"),
     "/register": ("view_register", "register.html"),
     "/user": ("view_user", "user.html"),
+    "/barterit": ("view_barterit", "barterit.html"),
 }
 
 for route_path, (endpoint_name, template_name) in FRONTEND_ROUTES.items():

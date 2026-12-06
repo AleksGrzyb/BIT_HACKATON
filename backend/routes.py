@@ -1,5 +1,6 @@
-from extensions import db
+from extensions import db, es
 from flask import Blueprint, jsonify, render_template, request
+from config import Config
 from loops import find_three_way_loops
 from models import BarterLoop, LoopMessage, Post, User
 from search import (
@@ -11,6 +12,7 @@ from search import (
     sync_documents_to_es,
     sync_user_aggregates,
 )
+from werkzeug.security import check_password_hash, generate_password_hash
 
 main_bp = Blueprint("main", __name__)
 
@@ -28,6 +30,8 @@ def list_users():
           "id": u.id,
           "name": u.name,
           "city": u.city,
+          "email": (u.interest_profile or {}).get("_auth_email", ""),
+          "avatar_url": (u.interest_profile or {}).get("_avatar_url", ""),
           "offer_types": u.offer_types,
           "post_tags": u.post_tags,
       }
@@ -51,6 +55,161 @@ def create_user():
   db.session.commit()
   sync_documents_to_es(user)
   return jsonify({"id": user.id, "name": user.name, "city": user.city}), 201
+
+
+@main_bp.route("/register", methods=["POST"])
+def register_user():
+  data = request.get_json(silent=True) or {}
+  username = (data.get("username") or data.get("name") or "").strip()
+  email = (data.get("email") or "").strip().lower()
+  password = data.get("password") or ""
+  city = (data.get("city") or "Katowice").strip()
+  avatar_url = (data.get("avatar_url") or "").strip()
+
+  if not username:
+    return jsonify({"error": "Nazwa użytkownika jest wymagana."}), 400
+  if not password:
+    return jsonify({"error": "Hasło jest wymagane."}), 400
+
+  existing = db.session.scalar(
+      db.select(User).where(db.func.lower(User.name) == username.lower())
+  )
+  if existing:
+    return (
+        jsonify({"error": f"Użytkownik '{username}' już istnieje."}),
+        409,
+    )
+
+  lat, lon = 50.2649, 19.0238
+  coords = get_city_coordinates(city)
+  if coords is not None:
+    lat, lon = coords
+
+  auth_meta = {
+      "_auth_email": email,
+      "_auth_pw": generate_password_hash(password),
+  }
+  if avatar_url:
+    auth_meta["_avatar_url"] = avatar_url
+
+  user = User(
+      name=username,
+      city=city,
+      lat=lat,
+      lon=lon,
+      post_tags={},
+      offer_types=[],
+      interest_profile=auth_meta,
+  )
+  db.session.add(user)
+  db.session.commit()
+  sync_documents_to_es(user)
+
+  return (
+      jsonify({
+          "id": user.id,
+          "name": user.name,
+          "city": user.city,
+          "email": email,
+          "avatar_url": avatar_url,
+      }),
+      201,
+  )
+
+
+@main_bp.route("/login", methods=["POST"])
+def login_user():
+  data = request.get_json(silent=True) or {}
+  identifier = (
+      data.get("username") or data.get("email") or data.get("identifier") or ""
+  ).strip()
+  password = data.get("password") or ""
+
+  if not identifier:
+    return jsonify({"error": "Podaj nazwę użytkownika lub e-mail."}), 400
+
+  users = db.session.scalars(db.select(User)).all()
+  matched = None
+  for u in users:
+    meta = u.interest_profile or {}
+    saved_email = (meta.get("_auth_email") or "").lower()
+    if u.name.lower() == identifier.lower() or (
+        saved_email and saved_email == identifier.lower()
+    ):
+      matched = u
+      break
+
+  if matched is None:
+    return jsonify({"error": "Nie znaleziono takiego użytkownika."}), 404
+
+  meta = matched.interest_profile or {}
+  saved_hash = meta.get("_auth_pw")
+  if saved_hash:
+    if not password or not check_password_hash(saved_hash, password):
+      return jsonify({"error": "Nieprawidłowe hasło."}), 401
+
+  return jsonify({
+      "id": matched.id,
+      "name": matched.name,
+      "city": matched.city,
+      "email": meta.get("_auth_email", ""),
+      "avatar_url": meta.get("_avatar_url", ""),
+  })
+
+
+@main_bp.route("/users/<int:user_id>", methods=["DELETE"])
+def delete_user(user_id: int):
+  user = db.get_or_404(User, user_id)
+  post_ids = [p.id for p in user.posts]
+
+  # Usuń pętle BarterIT powiązane z użytkownikiem lub jego postami
+  loops_query = db.select(BarterLoop).where(
+      (BarterLoop.user_a_id == user_id)
+      | (BarterLoop.user_b_id == user_id)
+      | (BarterLoop.user_c_id == user_id)
+  )
+  if post_ids:
+    loops_query = db.select(BarterLoop).where(
+        (BarterLoop.user_a_id == user_id)
+        | (BarterLoop.user_b_id == user_id)
+        | (BarterLoop.user_c_id == user_id)
+        | (BarterLoop.post_a_id.in_(post_ids))
+        | (BarterLoop.post_b_id.in_(post_ids))
+        | (BarterLoop.post_c_id.in_(post_ids))
+    )
+
+  related_loops = db.session.scalars(loops_query).all()
+  for lp in related_loops:
+    db.session.execute(
+        db.delete(LoopMessage).where(LoopMessage.loop_id == lp.id)
+    )
+    db.session.delete(lp)
+
+  db.session.execute(
+      db.delete(LoopMessage).where(LoopMessage.sender_id == user_id)
+  )
+
+  for p in list(user.posts):
+    db.session.delete(p)
+
+  db.session.delete(user)
+  db.session.commit()
+
+  # Usuń dokumenty z Elasticsearch
+  try:
+    es.delete(index=Config.USERS_INDEX, id=str(user_id), refresh=True)
+  except Exception:
+    pass
+  for pid in post_ids:
+    try:
+      es.delete(index=Config.POSTS_INDEX, id=str(pid), refresh=True)
+    except Exception:
+      pass
+
+  return jsonify({
+      "deleted_user_id": user_id,
+      "message": f"Użytkownik #{user_id} ({user.name}) został usunięty.",
+  })
 
 
 @main_bp.route("/estimate-points", methods=["POST"])
@@ -233,11 +392,12 @@ def search():
   current_user = db.get_or_404(User, user_id)
   offer_type = normalize_offer_type(raw_offer_type) if raw_offer_type else None
 
-  # Aktualizacja profilu zainteresowań kupującego
+  # Aktualizacja profilu zainteresowań kupującego (pomijając klucze _auth)
   updated_profile = dict(current_user.interest_profile or {})
   if query_text:
     for word in normalize_tags(query_text.split()):
-      updated_profile[word] = round(updated_profile.get(word, 0.0) + 2.0, 2)
+      if not word.startswith("_"):
+        updated_profile[word] = round(updated_profile.get(word, 0.0) + 2.0, 2)
   if offer_type:
     updated_profile[offer_type] = round(
         updated_profile.get(offer_type, 0.0) + 1.5, 2

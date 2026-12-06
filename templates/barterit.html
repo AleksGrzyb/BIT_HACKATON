@@ -1,0 +1,356 @@
+{% extends "base.html" %}
+
+{% block title %} - BarterIT Exchange{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 page-wrapper">
+    <div class="row g-0 h-100">
+        <!-- Left Sidebar -->
+        <aside class="col-md-2 bg-light border-end p-3 d-none d-md-block min-vh-100 sidebar">
+            <ul class="nav nav-pills flex-column gap-1">
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/">Search</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/create">Add listing</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link blue-accent text-black-50" href="/barterit">BarterIT</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link text-dark" href="/user">Settings</a>
+                </li>
+            </ul>
+        </aside>
+
+        <main class="col-md-10 p-4 h-100 main-content">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+                <div>
+                    <h1 class="h3 mb-1">BarterIT Exchange Hub (A → B → C → A)</h1>
+                    <p class="text-muted small mb-0">Pełny widok trójstronnych wymian barterowych, pokoi akceptacji oraz wykrytych dopasowań.</p>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <select id="barterRadiusSelect" class="form-select form-select-sm" style="width: auto;" onchange="loadBarterHub()">
+                        <option value="10">Promień: 10 km</option>
+                        <option value="25">Promień: 25 km</option>
+                        <option value="50" selected>Promień: 50 km</option>
+                        <option value="100">Promień: 100 km</option>
+                    </select>
+                    <select id="barterStatusSelect" class="form-select form-select-sm" style="width: auto;" onchange="rerenderBarterHub()">
+                        <option value="all" selected>Wszystkie pokoje</option>
+                        <option value="pending">Oczekujące (pending)</option>
+                        <option value="connected">Połączone (connected)</option>
+                        <option value="completed">Zakończone (completed)</option>
+                    </select>
+                    <button type="button" id="refreshBarterBtn" class="btn btn-sm btn-primary">Refresh</button>
+                </div>
+            </div>
+
+            <!-- Kafelki podsumowania -->
+            <div class="row g-3 mb-4">
+                <div class="col-sm-4">
+                    <div class="white-background p-3 border rounded h-100">
+                        <div class="text-muted small">Aktywne pokoje BarterIT</div>
+                        <div class="h3 mb-0 mt-1" id="statActiveRooms">0</div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="white-background p-3 border rounded h-100">
+                        <div class="text-muted small">Wykryte pętle wymiany</div>
+                        <div class="h3 mb-0 mt-1" id="statDetectedLoops">0</div>
+                    </div>
+                </div>
+                <div class="col-sm-4">
+                    <div class="white-background p-3 border rounded h-100">
+                        <div class="text-muted small">Aktywny profil</div>
+                        <div class="h5 mb-0 mt-2" id="statCurrentProfile">—</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sekcja 1: Aktywne pokoje wymiany -->
+            <section class="white-background p-4 border rounded mb-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 mb-0">Aktywne pokoje BarterIT</h2>
+                    <span class="badge bg-light text-dark border" id="roomsBadgeCount">0</span>
+                </div>
+                <div id="expandedActiveLoops" class="row row-cols-1 row-cols-xl-2 g-3">
+                    <div class="text-muted small">Ładowanie pokoi BarterIT...</div>
+                </div>
+            </section>
+
+            <!-- Sekcja 2: Wykryte dopasowania trójstronne -->
+            <section class="white-background p-4 border rounded">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h2 class="h5 mb-0">Wykryte dopasowania BarterIT (A → B → C → A)</h2>
+                    <span class="badge bg-light text-dark border" id="detectedBadgeCount">0</span>
+                </div>
+                <div id="expandedDetectedLoops" class="row row-cols-1 row-cols-xl-2 g-3">
+                    <div class="text-muted small">Szukanie dopasowań w Twojej okolicy...</div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let barterState = { active_loops: [], detected_loops: [] };
+
+    function escapeHtml(value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    async function loadBarterHub() {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        if (!userId) return;
+
+        const select = document.getElementById("activeUserSelect");
+        const profileLabel = select?.selectedOptions?.[0]?.textContent || `Profil #${userId}`;
+        document.getElementById("statCurrentProfile").textContent = profileLabel;
+
+        const radius = document.getElementById("barterRadiusSelect")?.value || "50";
+        const res = await fetch(`/users/${userId}/loops?radius=${encodeURIComponent(radius)}`);
+        if (!res.ok) return;
+
+        barterState = await res.json();
+        rerenderBarterHub();
+    }
+
+    function rerenderBarterHub() {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        const statusFilter = document.getElementById("barterStatusSelect")?.value || "all";
+        const allActive = barterState.active_loops || [];
+        const allDetected = barterState.detected_loops || [];
+
+        document.getElementById("statActiveRooms").textContent = String(allActive.length);
+        document.getElementById("statDetectedLoops").textContent = String(allDetected.length);
+
+        const filteredRooms = statusFilter === "all"
+            ? allActive
+            : allActive.filter(lp => lp.status === statusFilter);
+
+        document.getElementById("roomsBadgeCount").textContent = String(filteredRooms.length);
+        document.getElementById("detectedBadgeCount").textContent = String(allDetected.length);
+
+        renderExpandedRooms(filteredRooms, userId);
+        renderExpandedMatches(allDetected);
+    }
+
+    function renderExpandedRooms(rooms, currentUserId) {
+        const container = document.getElementById("expandedActiveLoops");
+        if (!rooms.length) {
+            container.innerHTML = `<div class="col-12"><div class="text-muted small">Brak aktywnych pokoi BarterIT dla wybranego filtra.</div></div>`;
+            return;
+        }
+
+        container.innerHTML = rooms.map(lp => {
+            const approvals = lp.approvals || {};
+            const acceptedCount = Object.values(approvals).filter(Boolean).length;
+            const pct = Math.round((acceptedCount / 3) * 100);
+            const currentAccepted = Boolean(approvals[String(currentUserId)]);
+
+            const participantsHtml = (lp.participants || []).map(p => {
+                const ok = Boolean(approvals[String(p.id)]);
+                return `<span class="badge ${ok ? "bg-success" : "bg-secondary"}">${ok ? "✓" : "…"} ${escapeHtml(p.name)}</span>`;
+            }).join(" ");
+
+            const legsHtml = (lp.posts || []).map((p, idx) => {
+                const parts = lp.participants || [];
+                const fromUser = parts[idx]?.name || "?";
+                const toUser = parts[(idx + 1) % (parts.length || 1)]?.name || "?";
+                return `
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom small">
+                        <div>
+                            <strong>${escapeHtml(fromUser)}</strong> → <strong>${escapeHtml(toUser)}</strong>:
+                            <a href="/listing?id=${p.id}" class="text-decoration-none fw-semibold">${escapeHtml(p.title)}</a>
+                        </div>
+                        <span class="text-muted">Oferta #${p.id}</span>
+                    </div>
+                `;
+            }).join("");
+
+            const statusBadgeClass = lp.status === "connected"
+                ? "bg-success"
+                : (lp.status === "completed" ? "bg-dark" : "bg-warning text-dark");
+
+            return `
+                <div class="col">
+                    <div class="border rounded p-3 bg-light h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h3 class="h6 mb-0">BarterIT Room #${lp.loop_id}</h3>
+                                <span class="badge ${statusBadgeClass} text-uppercase">${escapeHtml(lp.status)}</span>
+                            </div>
+
+                            <div class="mb-2">
+                                <div class="d-flex justify-content-between small text-muted mb-1">
+                                    <span>Potwierdzenia uczestników</span>
+                                    <span>${acceptedCount}/3 (${pct}%)</span>
+                                </div>
+                                <div class="progress" style="height: 7px;">
+                                    <div class="progress-bar bg-success" role="progressbar" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap gap-1 mb-3">${participantsHtml}</div>
+                            <div class="bg-white border rounded px-3 mb-3">${legsHtml}</div>
+                        </div>
+
+                        <div>
+                            <div class="d-flex flex-wrap gap-2">
+                                ${!currentAccepted && lp.status === "pending"
+                                    ? `<button type="button" class="btn btn-sm btn-success" onclick="acceptBarterRoom(${lp.loop_id})">Accept exchange</button>`
+                                    : ""}
+                                ${lp.status === "connected"
+                                    ? `<button type="button" class="btn btn-sm btn-dark" onclick="completeBarterRoom(${lp.loop_id})">Complete barter</button>`
+                                    : ""}
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleBarterChat(${lp.loop_id})">Open Room Chat</button>
+                            </div>
+
+                            <div id="barterChatBox-${lp.loop_id}" class="mt-3 d-none">
+                                <div id="barterChatMessages-${lp.loop_id}" class="border rounded bg-white p-2 mb-2 small" style="max-height: 200px; overflow-y: auto;"></div>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" id="barterChatInput-${lp.loop_id}" class="form-control" placeholder="Napisz wiadomość do uczestników wymiany..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendBarterChat(${lp.loop_id});}">
+                                    <button type="button" class="btn btn-primary" onclick="sendBarterChat(${lp.loop_id})">Send</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    function renderExpandedMatches(matches) {
+        const container = document.getElementById("expandedDetectedLoops");
+        if (!matches.length) {
+            container.innerHTML = `<div class="col-12"><div class="text-muted small">Brak wykrytych pętli BarterIT dla aktywnego profilu w tym promieniu.</div></div>`;
+            return;
+        }
+
+        container.innerHTML = matches.map((lp, idx) => {
+            const legs = lp.legs || [];
+            if (legs.length < 3) return "";
+            const [legA, legB, legC] = legs;
+
+            const payload = {
+                user_a_id: legA.from_user.id,
+                user_b_id: legB.from_user.id,
+                user_c_id: legC.from_user.id,
+                post_a_id: legA.post.id,
+                post_b_id: legB.post.id,
+                post_c_id: legC.post.id
+            };
+            const encoded = encodeURIComponent(JSON.stringify(payload));
+            const chainText = `${escapeHtml(legA.from_user.name)} → ${escapeHtml(legB.from_user.name)} → ${escapeHtml(legC.from_user.name)} → ${escapeHtml(legA.from_user.name)}`;
+
+            const rowsHtml = legs.map(l => `
+                <div class="d-flex justify-content-between align-items-center py-2 border-bottom small">
+                    <div>
+                        <strong>${escapeHtml(l.from_user.name)}</strong> przekazuje <strong>${escapeHtml(l.to_user.name)}</strong>:
+                        <a href="/listing?id=${l.post.id}" class="text-decoration-none fw-semibold">${escapeHtml(l.post.title)}</a>
+                    </div>
+                    <span class="badge bg-light text-dark border">${l.post.points ?? 0} pkt</span>
+                </div>
+            `).join("");
+
+            return `
+                <div class="col">
+                    <div class="border rounded p-3 bg-light h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <h3 class="h6 mb-0">Dopasowanie BarterIT #${idx + 1}</h3>
+                                <div class="d-flex gap-1">
+                                    <span class="badge bg-primary">Score: ${lp.loop_score ?? "—"}</span>
+                                    <span class="badge bg-secondary">Spread: ${lp.point_spread ?? 0} pkt</span>
+                                </div>
+                            </div>
+                            <div class="small fw-semibold text-primary mb-2">${chainText}</div>
+                            <div class="bg-white border rounded px-3 mb-3">${rowsHtml}</div>
+                        </div>
+
+                        <button type="button" class="btn btn-sm btn-primary w-100" onclick="proposeBarterLoop('${encoded}')">
+                            Propose BarterIT exchange
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    async function proposeBarterLoop(encoded) {
+        const payload = JSON.parse(decodeURIComponent(encoded));
+        const res = await fetch("/loops/propose", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (res.ok) await loadBarterHub();
+    }
+
+    async function acceptBarterRoom(loopId) {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        if (!userId) return;
+        const res = await fetch(`/loops/${loopId}/accept`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ user_id: userId })
+        });
+        if (res.ok) await loadBarterHub();
+    }
+
+    async function completeBarterRoom(loopId) {
+        const res = await fetch(`/loops/${loopId}/completed`, { method: "PATCH" });
+        if (res.ok) await loadBarterHub();
+    }
+
+    async function toggleBarterChat(loopId) {
+        const box = document.getElementById(`barterChatBox-${loopId}`);
+        box.classList.toggle("d-none");
+        if (!box.classList.contains("d-none")) {
+            await loadBarterChat(loopId);
+        }
+    }
+
+    async function loadBarterChat(loopId) {
+        const msgBox = document.getElementById(`barterChatMessages-${loopId}`);
+        const res = await fetch(`/loops/${loopId}/messages`);
+        if (!res.ok) return;
+        const messages = await res.json();
+        msgBox.innerHTML = messages.length
+            ? messages.map(m => `<div class="mb-1"><strong>${escapeHtml(m.sender_name)}:</strong> ${escapeHtml(m.body)}</div>`).join("")
+            : `<div class="text-muted">Brak wiadomości w pokoju.</div>`;
+        msgBox.scrollTop = msgBox.scrollHeight;
+    }
+
+    async function sendBarterChat(loopId) {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        const input = document.getElementById(`barterChatInput-${loopId}`);
+        const body = input.value.trim();
+        if (!userId || !body) return;
+
+        const res = await fetch(`/loops/${loopId}/messages`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sender_id: userId, body })
+        });
+        if (res.ok) {
+            input.value = "";
+            await loadBarterChat(loopId);
+        }
+    }
+
+    document.getElementById("refreshBarterBtn").addEventListener("click", loadBarterHub);
+    window.addEventListener("binnedit:user-changed", loadBarterHub);
+    document.addEventListener("DOMContentLoaded", async () => {
+        await window.BinnedItAuth.initUsers();
+        await loadBarterHub();
+    });
+</script>
+{% endblock %}

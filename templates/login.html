@@ -9,23 +9,20 @@
             <div class="white-background p-4">
                 <h1 class="h3 mb-4 text-center">Login</h1>
 
-                <form method="POST" enctype="multipart/form-data">
-                    <div class="mb-3">
-                        <label for="username" class="form-label">Username</label>
-                        <input type="text" class="form-control" id="username" name="username" placeholder="Choose a username" required>
-                    </div>
+                <div id="loginAlert" class="alert d-none" role="alert"></div>
 
+                <form id="loginForm">
                     <div class="mb-3">
-                        <label for="email" class="form-label">Email</label>
-                        <input type="email" class="form-control" id="email" name="email" placeholder="name@example.com" required>
+                        <label for="identifier" class="form-label">Username or Email</label>
+                        <input type="text" class="form-control" id="identifier" name="identifier" placeholder="e.g. Anastazja or name@example.com" required>
                     </div>
 
                     <div class="mb-3">
                         <label for="password" class="form-label">Password</label>
-                        <input type="password" class="form-control" id="password" name="password" placeholder="Create a password" required>
+                        <input type="password" class="form-control" id="password" name="password" placeholder="Enter password (optional for demo accounts)">
                     </div>
 
-                    <button type="submit" class="btn btn-primary w-100">Login</button>
+                    <button type="submit" id="loginBtn" class="btn btn-primary w-100">Login</button>
                 </form>
 
                 <div class="text-center mt-3">
@@ -35,4 +32,48 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const alertBox = document.getElementById("loginAlert");
+        const btn = document.getElementById("loginBtn");
+
+        alertBox.className = "alert d-none";
+        btn.disabled = true;
+        btn.textContent = "Logging in...";
+
+        try {
+            const identifier = document.getElementById("identifier").value.trim();
+            const password = document.getElementById("password").value;
+
+            const res = await fetch("/login", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ identifier, password })
+            });
+
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.id) {
+                window.BinnedItAuth?.setActiveUserId(data.id);
+                alertBox.className = "alert alert-success";
+                alertBox.textContent = `Zalogowano jako ${data.name}! Przekierowanie...`;
+                setTimeout(() => {
+                    window.location.href = "/";
+                }, 500);
+            } else {
+                alertBox.className = "alert alert-danger";
+                alertBox.textContent = data.error || "Błąd logowania.";
+            }
+        } catch (_) {
+            alertBox.className = "alert alert-danger";
+            alertBox.textContent = "Błąd połączenia z serwerem.";
+        } finally {
+            btn.disabled = false;
+            btn.textContent = "Login";
+        }
+    });
+</script>
 {% endblock %}

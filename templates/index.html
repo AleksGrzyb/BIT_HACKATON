@@ -9,13 +9,13 @@
         <aside class="col-md-2 bg-light border-end p-3 d-none d-md-block min-vh-100 sidebar">
             <ul class="nav nav-pills flex-column gap-1">
                 <li class="nav-item">
-                    <a class="nav-link blue-accent text-black-50" href="/">Search</a>
+                    <a class="nav-link blue-accent text-black-50" id="navSearchTab" href="/" onclick="event.preventDefault(); setHomeTab('search');">Search</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link text-dark" href="/create">Add listing</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="#loopsPanel">BarterIT</a>
+                    <a class="nav-link text-dark" id="navBarterTab" href="/barterit" onclick="event.preventDefault(); setHomeTab('barterit');">BarterIT</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link text-dark" href="/user">Settings</a>
@@ -24,7 +24,7 @@
         </aside>
 
         <main class="col-md-10 p-4 h-100 main-content">
-            <div class="search-bar mb-4">
+            <div class="search-bar mb-4" id="searchBarSection">
                 <h1 class="h3 mb-3">Search</h1>
                 <form id="searchForm" method="GET" action="/search" class="row g-2">
                     <div class="col-sm-5">
@@ -51,19 +51,61 @@
             </div>
 
             <div class="row g-4">
-                <div class="col-lg-8">
+                <div class="col-lg-8" id="listingsColumn">
                     <div id="listingsContainer" class="listings-view">
                         <div class="text-muted small">Loading listings...</div>
                     </div>
                 </div>
 
                 <div class="col-lg-4" id="loopsPanel">
-                    <div class="white-background p-3 border mb-4">
-                        <div class="d-flex justify-content-between align-items-center mb-3">
-                            <h2 class="h5 mb-0">BarterIT</h2>
-                            <button type="button" id="refreshLoopsBtn" class="btn btn-sm btn-outline-primary">Refresh</button>
+                    <div class="white-background p-3 border mb-4 shadow-sm">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                            <div>
+                                <h2 class="h5 mb-0">BarterIT Exchange Hub</h2>
+                                <small class="text-muted">Three-way barter rooms &amp; live match detection</small>
+                            </div>
+                            <div class="d-flex gap-1">
+                                <button type="button" id="toggleExpandBtn" class="btn btn-sm btn-outline-dark" onclick="toggleHomeTab()">Expand view</button>
+                                <button type="button" id="refreshLoopsBtn" class="btn btn-sm btn-outline-primary">Refresh</button>
+                            </div>
                         </div>
 
+                        <div class="row g-2 align-items-center bg-light border rounded p-2 mb-3 small">
+                            <div class="col-6">
+                                <label for="loopRadiusSelect" class="form-label mb-1 fw-semibold">Match radius</label>
+                                <select id="loopRadiusSelect" class="form-select form-select-sm" onchange="loadLoops()">
+                                    <option value="10">10 km</option>
+                                    <option value="25">25 km</option>
+                                    <option value="50" selected>50 km</option>
+                                    <option value="100">100 km</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label for="loopStatusFilter" class="form-label mb-1 fw-semibold">Room status</label>
+                                <select id="loopStatusFilter" class="form-select form-select-sm" onchange="rerenderLoops()">
+                                    <option value="all" selected>All rooms</option>
+                                    <option value="pending">Pending approval</option>
+                                    <option value="connected">Connected</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 text-center mb-3">
+                            <div class="col-6">
+                                <div class="border rounded p-2 bg-light">
+                                    <div class="h6 mb-0" id="activeLoopsCount">0</div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">Active Rooms</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="border rounded p-2 bg-light">
+                                    <div class="h6 mb-0" id="detectedLoopsCount">0</div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">Detected Loops</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h3 class="h6 mb-2">Active BarterIT Rooms</h3>
                         <div id="activeLoopsList" class="mb-3">
                             <div class="text-muted small">No active BarterIT rooms yet.</div>
                         </div>
@@ -85,6 +127,8 @@
 {% block extra_js %}
 <script>
     const DEFAULT_IMG = "/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg";
+    let cachedLoopsPayload = { active_loops: [], detected_loops: [] };
+    let currentHomeTab = "search";
 
     function escapeHtml(value) {
         return String(value ?? "")
@@ -92,6 +136,42 @@
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;");
+    }
+
+    function setHomeTab(tab) {
+        currentHomeTab = tab === "barterit" ? "barterit" : "search";
+        const isBarter = currentHomeTab === "barterit";
+
+        const searchTab = document.getElementById("navSearchTab");
+        const barterTab = document.getElementById("navBarterTab");
+        const searchBar = document.getElementById("searchBarSection");
+        const listingsCol = document.getElementById("listingsColumn");
+        const loopsPanel = document.getElementById("loopsPanel");
+        const toggleBtn = document.getElementById("toggleExpandBtn");
+
+        if (isBarter) {
+            searchTab.className = "nav-link text-dark";
+            barterTab.className = "nav-link blue-accent text-black-50";
+            searchBar.classList.add("d-none");
+            listingsCol.classList.add("d-none");
+            loopsPanel.classList.remove("col-lg-4");
+            loopsPanel.classList.add("col-12");
+            toggleBtn.textContent = "Back to Search";
+        } else {
+            searchTab.className = "nav-link blue-accent text-black-50";
+            barterTab.className = "nav-link text-dark";
+            searchBar.classList.remove("d-none");
+            listingsCol.classList.remove("d-none");
+            loopsPanel.classList.remove("col-12");
+            loopsPanel.classList.add("col-lg-4");
+            toggleBtn.textContent = "Expand view";
+        }
+
+        rerenderLoops();
+    }
+
+    function toggleHomeTab() {
+        setHomeTab(currentHomeTab === "barterit" ? "search" : "barterit");
     }
 
     function renderListings(items) {
@@ -161,12 +241,13 @@
 
         const q = document.getElementById("searchQuery").value.trim();
         const category = document.getElementById("searchCategory").value.trim();
+        const radius = document.getElementById("loopRadiusSelect")?.value || "50";
         const params = new URLSearchParams({
             user_id: String(userId),
             target: "posts",
             q,
             category,
-            radius: "50"
+            radius
         });
 
         const res = await fetch(`/search?${params.toString()}`);
@@ -181,12 +262,28 @@
         const userId = window.BinnedItAuth?.getActiveUserId();
         if (!userId) return;
 
-        const res = await fetch(`/users/${userId}/loops?radius=50`);
+        const radius = document.getElementById("loopRadiusSelect")?.value || "50";
+        const res = await fetch(`/users/${userId}/loops?radius=${encodeURIComponent(radius)}`);
         if (!res.ok) return;
-        const payload = await res.json();
+        cachedLoopsPayload = await res.json();
+        rerenderLoops();
+    }
 
-        renderActiveLoops(payload.active_loops || [], userId);
-        renderDetectedLoops(payload.detected_loops || []);
+    function rerenderLoops() {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        const statusFilter = document.getElementById("loopStatusFilter")?.value || "all";
+        const allActive = cachedLoopsPayload.active_loops || [];
+        const allDetected = cachedLoopsPayload.detected_loops || [];
+
+        document.getElementById("activeLoopsCount").textContent = String(allActive.length);
+        document.getElementById("detectedLoopsCount").textContent = String(allDetected.length);
+
+        const filteredActive = statusFilter === "all"
+            ? allActive
+            : allActive.filter(lp => lp.status === statusFilter);
+
+        renderActiveLoops(filteredActive, userId);
+        renderDetectedLoops(allDetected);
     }
 
     function renderActiveLoops(activeLoops, currentUserId) {
@@ -196,44 +293,72 @@
             return;
         }
 
-        container.innerHTML = activeLoops.map(lp => {
+        const isWide = currentHomeTab === "barterit";
+        const wrapperClass = isWide ? "row row-cols-1 row-cols-md-2 g-3" : "d-flex flex-column gap-2";
+
+        container.innerHTML = `<div class="${wrapperClass}">` + activeLoops.map(lp => {
             const approvals = lp.approvals || {};
             const acceptedCount = Object.values(approvals).filter(Boolean).length;
+            const pct = Math.round((acceptedCount / 3) * 100);
             const currentUserAccepted = Boolean(approvals[String(currentUserId)]);
+
             const participantsHtml = (lp.participants || []).map(p => {
                 const ok = Boolean(approvals[String(p.id)]);
                 return `<span class="badge ${ok ? "bg-success" : "bg-secondary"} me-1">${ok ? "✓" : "…"} ${escapeHtml(p.name)}</span>`;
             }).join("");
 
-            const postsTitles = (lp.posts || []).map(p => escapeHtml(p.title)).join(" · ");
+            const postsListHtml = (lp.posts || []).map((p, idx) => {
+                const parts = lp.participants || [];
+                const fromUser = parts[idx]?.name || "?";
+                const toUser = parts[(idx + 1) % (parts.length || 1)]?.name || "?";
+                return `
+                    <div class="d-flex justify-content-between align-items-center py-1 border-bottom small">
+                        <span>
+                            <strong>${escapeHtml(fromUser)}</strong> → <strong>${escapeHtml(toUser)}</strong>:
+                            <a href="/listing?id=${p.id}" class="text-decoration-none">${escapeHtml(p.title)}</a>
+                        </span>
+                        <span class="text-muted">#${p.id}</span>
+                    </div>
+                `;
+            }).join("");
 
             return `
-                <div class="border rounded p-2 mb-2 bg-light">
-                    <div class="d-flex justify-content-between align-items-center mb-1">
-                        <strong class="small">BarterIT Room #${lp.loop_id} (${acceptedCount}/3)</strong>
-                        <span class="badge bg-primary text-uppercase">${escapeHtml(lp.status)}</span>
-                    </div>
-                    <div class="mb-1">${participantsHtml}</div>
-                    <div class="small text-muted mb-2">${postsTitles}</div>
-                    <div class="d-flex gap-1">
-                        ${!currentUserAccepted && lp.status === "pending"
-                            ? `<button type="button" class="btn btn-sm btn-success" onclick="acceptLoop(${lp.loop_id})">Accept</button>`
-                            : ""}
-                        ${lp.status === "connected"
-                            ? `<button type="button" class="btn btn-sm btn-outline-dark" onclick="completeLoop(${lp.loop_id})">Complete</button>`
-                            : ""}
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleLoopChat(${lp.loop_id})">Chat</button>
-                    </div>
-                    <div id="loopChatBox-${lp.loop_id}" class="mt-2 d-none">
-                        <div id="loopMessages-${lp.loop_id}" class="border rounded bg-white p-2 mb-2 small" style="max-height: 140px; overflow-y: auto;"></div>
-                        <div class="input-group input-group-sm">
-                            <input type="text" id="loopMsgInput-${lp.loop_id}" class="form-control" placeholder="Message to BarterIT group...">
-                            <button type="button" class="btn btn-primary" onclick="sendLoopMessage(${lp.loop_id})">Send</button>
+                <div class="col">
+                    <div class="border rounded p-3 bg-light h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong>BarterIT Room #${lp.loop_id} (${acceptedCount}/3)</strong>
+                                <span class="badge bg-primary text-uppercase">${escapeHtml(lp.status)}</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 6px;">
+                                <div class="progress-bar bg-success" role="progressbar" style="width: ${pct}%"></div>
+                            </div>
+                            <div class="mb-2">${participantsHtml}</div>
+                            <div class="bg-white border rounded px-2 mb-3">${postsListHtml}</div>
+                        </div>
+
+                        <div>
+                            <div class="d-flex gap-1">
+                                ${!currentUserAccepted && lp.status === "pending"
+                                    ? `<button type="button" class="btn btn-sm btn-success" onclick="acceptLoop(${lp.loop_id})">Accept</button>`
+                                    : ""}
+                                ${lp.status === "connected"
+                                    ? `<button type="button" class="btn btn-sm btn-outline-dark" onclick="completeLoop(${lp.loop_id})">Complete</button>`
+                                    : ""}
+                                <button type="button" class="btn btn-sm btn-outline-primary" onclick="toggleLoopChat(${lp.loop_id})">Chat</button>
+                            </div>
+                            <div id="loopChatBox-${lp.loop_id}" class="mt-2 d-none">
+                                <div id="loopMessages-${lp.loop_id}" class="border rounded bg-white p-2 mb-2 small" style="max-height: 160px; overflow-y: auto;"></div>
+                                <div class="input-group input-group-sm">
+                                    <input type="text" id="loopMsgInput-${lp.loop_id}" class="form-control" placeholder="Message to BarterIT group..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendLoopMessage(${lp.loop_id});}">
+                                    <button type="button" class="btn btn-primary" onclick="sendLoopMessage(${lp.loop_id})">Send</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             `;
-        }).join("");
+        }).join("") + `</div>`;
     }
 
     function renderDetectedLoops(detected) {
@@ -243,7 +368,10 @@
             return;
         }
 
-        container.innerHTML = detected.map((lp, idx) => {
+        const isWide = currentHomeTab === "barterit";
+        const wrapperClass = isWide ? "row row-cols-1 row-cols-md-2 g-3" : "d-flex flex-column gap-2";
+
+        container.innerHTML = `<div class="${wrapperClass}">` + detected.map((lp, idx) => {
             const legs = lp.legs || [];
             if (legs.length < 3) return "";
             const [legA, legB, legC] = legs;
@@ -258,26 +386,36 @@
             };
 
             const encoded = encodeURIComponent(JSON.stringify(payload));
+            const cycleText = `${escapeHtml(legA.from_user.name)} → ${escapeHtml(legB.from_user.name)} → ${escapeHtml(legC.from_user.name)} → ${escapeHtml(legA.from_user.name)}`;
+
             const legsHtml = legs.map(l => `
-                <div class="small mb-1">
-                    <strong>${escapeHtml(l.from_user.name)}</strong> → <strong>${escapeHtml(l.to_user.name)}</strong>:
-                    ${escapeHtml(l.post.title)} (${l.post.points} pkt)
+                <div class="d-flex justify-content-between align-items-center py-1 border-bottom small">
+                    <span>
+                        <strong>${escapeHtml(l.from_user.name)}</strong> → <strong>${escapeHtml(l.to_user.name)}</strong>:
+                        <a href="/listing?id=${l.post.id}" class="text-decoration-none">${escapeHtml(l.post.title)}</a>
+                    </span>
+                    <span class="badge bg-light text-dark border">${l.post.points} pkt</span>
                 </div>
             `).join("");
 
             return `
-                <div class="border rounded p-2 mb-2">
-                    <div class="d-flex justify-content-between small mb-1">
-                        <strong>BarterIT #${idx + 1}</strong>
-                        <span class="text-muted">Score: ${lp.loop_score} · Spread: ${lp.point_spread} pkt</span>
+                <div class="col">
+                    <div class="border rounded p-3 bg-white h-100 d-flex flex-column justify-content-between">
+                        <div>
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <strong>BarterIT #${idx + 1}</strong>
+                                <span class="text-muted small">Score: ${lp.loop_score} · Spread: ${lp.point_spread} pkt</span>
+                            </div>
+                            <div class="small text-primary fw-semibold mb-2">${cycleText}</div>
+                            <div class="mb-2">${legsHtml}</div>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-primary w-100 mt-1" onclick="proposeLoop('${encoded}')">
+                            Propose BarterIT exchange
+                        </button>
                     </div>
-                    ${legsHtml}
-                    <button type="button" class="btn btn-sm btn-primary w-100 mt-1" onclick="proposeLoop('${encoded}')">
-                        Propose BarterIT exchange
-                    </button>
                 </div>
             `;
-        }).join("");
+        }).join("") + `</div>`;
     }
 
     async function proposeLoop(encodedPayload) {
@@ -358,6 +496,10 @@
     window.addEventListener("binnedit:user-changed", runSearch);
     document.addEventListener("DOMContentLoaded", async () => {
         await window.BinnedItAuth.initUsers();
+        if (window.location.hash === "#loopsPanel") {
+            history.replaceState(null, "", "/");
+            setHomeTab("barterit");
+        }
         await runSearch();
     });
 </script>
