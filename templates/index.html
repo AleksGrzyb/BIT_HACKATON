@@ -12,6 +12,9 @@
                     <a class="nav-link blue-accent text-black-50" id="navSearchTab" href="/" onclick="event.preventDefault(); setHomeTab('search');">Search</a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link text-dark" id="navMyListingsTab" href="/#my-listings" onclick="event.preventDefault(); setHomeTab('my_listings');">My Listings</a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link text-dark" href="/create">Add listing</a>
                 </li>
                 <li class="nav-item">
@@ -24,6 +27,7 @@
         </aside>
 
         <main class="col-md-10 p-4 h-100 main-content">
+            <!-- Search Bar -->
             <div class="search-bar mb-4" id="searchBarSection">
                 <h1 class="h3 mb-3">Search</h1>
                 <form id="searchForm" method="GET" action="/search" class="row g-2">
@@ -40,7 +44,9 @@
                             <option value="sport">Sport</option>
                             <option value="ubrania">Ubrania</option>
                             <option value="dom">Dom</option>
-                            <option value="uslugi">Usługi</option>
+                            <option value="edukacja">Edukacja</option>
+                            <option value="ksiazka">Książki</option>
+                            <option value="uslugi_it">Usługi IT</option>
                             <option value="inne">Inne</option>
                         </select>
                     </div>
@@ -50,7 +56,32 @@
                 </form>
             </div>
 
-            <div class="row g-4">
+            <!-- My Listings Section (widoczna po kliknięciu "My Listings" w lewym menu) -->
+            <div id="myListingsSection" class="d-none">
+                <div class="white-background p-4 border mb-4 shadow-sm">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div>
+                            <h1 class="h4 mb-0">My Listings</h1>
+                            <small class="text-muted" id="myListingsSubtitle">Ogłoszenia przypisane do wybranego profilu</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <select id="myListingsStatusFilter" class="form-select form-select-sm" style="width: auto;" onchange="renderMyListings()">
+                                <option value="all" selected>Wszystkie</option>
+                                <option value="active">Aktywne (active)</option>
+                                <option value="completed">Zakończone (completed)</option>
+                            </select>
+                            <a href="/create" class="btn btn-sm btn-primary">+ Add listing</a>
+                        </div>
+                    </div>
+
+                    <div id="myListingsContainer" class="listings-view">
+                        <div class="text-muted small">Ładowanie Twoich ogłoszeń...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Workspace (Search + BarterIT) -->
+            <div class="row g-4" id="workspaceRow">
                 <div class="col-lg-8" id="listingsColumn">
                     <div id="listingsContainer" class="listings-view">
                         <div class="text-muted small">Loading listings...</div>
@@ -128,6 +159,7 @@
 <script>
     const DEFAULT_IMG = "/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg";
     let cachedLoopsPayload = { active_loops: [], detected_loops: [] };
+    let cachedMyListings = [];
     let currentHomeTab = "search";
 
     function escapeHtml(value) {
@@ -138,19 +170,37 @@
             .replace(/"/g, "&quot;");
     }
 
-    function setHomeTab(tab) {
-        currentHomeTab = tab === "barterit" ? "barterit" : "search";
-        const isBarter = currentHomeTab === "barterit";
+    async function setHomeTab(tab) {
+        currentHomeTab = ["barterit", "my_listings"].includes(tab) ? tab : "search";
 
         const searchTab = document.getElementById("navSearchTab");
+        const myListingsTab = document.getElementById("navMyListingsTab");
         const barterTab = document.getElementById("navBarterTab");
+
         const searchBar = document.getElementById("searchBarSection");
+        const myListingsSection = document.getElementById("myListingsSection");
+        const workspaceRow = document.getElementById("workspaceRow");
         const listingsCol = document.getElementById("listingsColumn");
         const loopsPanel = document.getElementById("loopsPanel");
         const toggleBtn = document.getElementById("toggleExpandBtn");
 
-        if (isBarter) {
-            searchTab.className = "nav-link text-dark";
+        searchTab.className = "nav-link text-dark";
+        myListingsTab.className = "nav-link text-dark";
+        barterTab.className = "nav-link text-dark";
+
+        if (currentHomeTab === "my_listings") {
+            myListingsTab.className = "nav-link blue-accent text-black-50";
+            searchBar.classList.add("d-none");
+            workspaceRow.classList.add("d-none");
+            myListingsSection.classList.remove("d-none");
+            await loadMyListings();
+            return;
+        }
+
+        myListingsSection.classList.add("d-none");
+        workspaceRow.classList.remove("d-none");
+
+        if (currentHomeTab === "barterit") {
             barterTab.className = "nav-link blue-accent text-black-50";
             searchBar.classList.add("d-none");
             listingsCol.classList.add("d-none");
@@ -159,7 +209,6 @@
             toggleBtn.textContent = "Back to Search";
         } else {
             searchTab.className = "nav-link blue-accent text-black-50";
-            barterTab.className = "nav-link text-dark";
             searchBar.classList.remove("d-none");
             listingsCol.classList.remove("d-none");
             loopsPanel.classList.remove("col-12");
@@ -172,6 +221,107 @@
 
     function toggleHomeTab() {
         setHomeTab(currentHomeTab === "barterit" ? "search" : "barterit");
+    }
+
+    async function loadMyListings() {
+        const userId = window.BinnedItAuth?.getActiveUserId();
+        if (!userId) return;
+
+        const select = document.getElementById("activeUserSelect");
+        const label = select?.selectedOptions?.[0]?.textContent || `Profil #${userId}`;
+        document.getElementById("myListingsSubtitle").textContent = `Ogłoszenia użytkownika ${label}`;
+
+        const res = await fetch(`/users/${userId}/posts`);
+        if (!res.ok) return;
+        cachedMyListings = await res.json();
+        renderMyListings();
+    }
+
+    function renderMyListings() {
+        const container = document.getElementById("myListingsContainer");
+        const filter = document.getElementById("myListingsStatusFilter")?.value || "all";
+
+        const items = filter === "all"
+            ? cachedMyListings
+            : cachedMyListings.filter(item => item.status === filter);
+
+        if (!items.length) {
+            container.innerHTML = `<div class="p-4 border rounded bg-light text-muted">Brak własnych ogłoszeń dla wybranego filtra.</div>`;
+            return;
+        }
+
+        container.innerHTML = items.map(item => {
+            const title = escapeHtml(item.title || "Listing");
+            const desc = escapeHtml(item.description || "");
+            const imgSrc = (Array.isArray(item.image_urls) && item.image_urls[0]) ? escapeHtml(item.image_urls[0]) : DEFAULT_IMG;
+            const isActive = item.status === "active";
+            const statusBadge = isActive
+                ? `<span class="badge bg-success">ACTIVE</span>`
+                : `<span class="badge bg-secondary">COMPLETED</span>`;
+            const tags = Array.isArray(item.tags) ? item.tags : [];
+            const tagsHtml = tags.length
+                ? tags.map(t => `<span class="badge main-blue text-white rounded-0">${escapeHtml(t)}</span>`).join("")
+                : `<span class="badge main-blue text-white rounded-0">${escapeHtml(item.category || "barter")}</span>`;
+
+            return `
+                <div class="card mb-3 w-100 overflow-hidden">
+                    <div class="row g-0">
+                        <div class="col-sm-4 col-md-3">
+                            <img src="${imgSrc}" class="listing-img w-100 h-100 object-fit-cover" alt="${title}">
+                        </div>
+                        <div class="col-sm-8 col-md-9">
+                            <div class="card-body d-flex flex-column justify-content-between h-100">
+                                <div class="d-flex justify-content-between align-items-start gap-3">
+                                    <div>
+                                        <div class="d-flex align-items-center gap-2 mb-1">
+                                            <h5 class="card-title mb-0">
+                                                <a href="/listing?id=${item.id}" class="text-decoration-none text-reset">${title}</a>
+                                            </h5>
+                                            ${statusBadge}
+                                        </div>
+                                        <p class="card-text text-muted small mb-0">${desc}</p>
+                                    </div>
+                                    <div class="text-end flex-shrink-0">
+                                        <div class="listing-card-price-text fs-5">${item.user_points ?? 0} pkt</div>
+                                        <div class="small text-muted fst-italic">AI: ${item.ai_points ?? 0} pkt</div>
+                                    </div>
+                                </div>
+
+                                <div class="listing-card-tags d-flex flex-wrap gap-1 my-2">
+                                    ${tagsHtml}
+                                </div>
+
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-auto pt-2 border-top">
+                                    <small class="text-muted">#${item.id} · ${escapeHtml(item.city || "")} · ${escapeHtml(item.offer_type || "")}</small>
+                                    <div class="d-flex gap-2">
+                                        <a href="/listing?id=${item.id}" class="btn btn-sm btn-outline-primary">Podgląd</a>
+                                        ${isActive
+                                            ? `<button type="button" class="btn btn-sm btn-outline-success" onclick="markOwnPostCompleted(${item.id})">Oznacz jako zakończone</button>`
+                                            : ""}
+                                        <button type="button" class="btn btn-sm btn-outline-danger" onclick="deleteOwnPost(${item.id}, '${title}')">Usuń</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join("");
+    }
+
+    async function markOwnPostCompleted(postId) {
+        const res = await fetch(`/posts/${postId}/completed`, { method: "PATCH" });
+        if (res.ok) {
+            await loadMyListings();
+        }
+    }
+
+    async function deleteOwnPost(postId, title) {
+        if (!confirm(`Czy na pewno chcesz usunąć ogłoszenie "${title}"?`)) return;
+        const res = await fetch(`/posts/${postId}`, { method: "DELETE" });
+        if (res.ok) {
+            await loadMyListings();
+        }
     }
 
     function renderListings(items) {
@@ -238,6 +388,10 @@
     async function runSearch() {
         const userId = window.BinnedItAuth?.getActiveUserId();
         if (!userId) return;
+
+        if (currentHomeTab === "my_listings") {
+            await loadMyListings();
+        }
 
         const q = document.getElementById("searchQuery").value.trim();
         const category = document.getElementById("searchCategory").value.trim();
@@ -498,7 +652,10 @@
         await window.BinnedItAuth.initUsers();
         if (window.location.hash === "#loopsPanel") {
             history.replaceState(null, "", "/");
-            setHomeTab("barterit");
+            await setHomeTab("barterit");
+        } else if (window.location.hash === "#my-listings") {
+            history.replaceState(null, "", "/");
+            await setHomeTab("my_listings");
         }
         await runSearch();
     });

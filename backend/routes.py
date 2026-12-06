@@ -1,6 +1,6 @@
+from config import Config
 from extensions import db, es
 from flask import Blueprint, jsonify, render_template, request
-from config import Config
 from loops import find_three_way_loops
 from models import BarterLoop, LoopMessage, Post, User
 from search import (
@@ -241,6 +241,35 @@ def geocode_city():
   return jsonify({"city": city, "lat": lat, "lon": lon})
 
 
+@main_bp.route("/users/<int:user_id>/posts", methods=["GET"])
+def list_user_posts(user_id: int):
+  user = db.get_or_404(User, user_id)
+  posts = db.session.scalars(
+      db.select(Post)
+      .where(Post.seller_id == user.id)
+      .order_by(Post.created_at.desc())
+  ).all()
+  return jsonify([
+      {
+          "id": p.id,
+          "title": p.title,
+          "description": p.description,
+          "offer_type": p.offer_type,
+          "category": p.category,
+          "exchange_modes": p.exchange_modes or [],
+          "user_points": p.user_points,
+          "ai_points": p.ai_points,
+          "features": p.features or [],
+          "tags": p.tags or [],
+          "image_urls": p.image_urls or [],
+          "city": p.city,
+          "status": p.status,
+          "created_at": p.created_at.isoformat() if p.created_at else None,
+      }
+      for p in posts
+  ])
+
+
 @main_bp.route("/users/<int:user_id>/posts", methods=["POST"])
 def create_post(user_id: int):
   user = db.get_or_404(User, user_id)
@@ -331,6 +360,18 @@ def get_post_details(post_id: int):
           "city": seller.city if seller else post.city,
       },
   })
+
+
+@main_bp.route("/posts/<int:post_id>", methods=["DELETE"])
+def delete_post(post_id: int):
+  post = db.get_or_404(Post, post_id)
+  seller = post.seller
+  post.status = "deleted"
+  sync_user_aggregates(seller)
+  sync_documents_to_es(seller, post)
+  db.session.delete(post)
+  db.session.commit()
+  return jsonify({"deleted_post_id": post_id, "message": "Ogłoszenie usunięte."})
 
 
 @main_bp.route("/posts/<int:post_id>/buy", methods=["POST"])

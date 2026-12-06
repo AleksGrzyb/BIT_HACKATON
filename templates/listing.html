@@ -12,10 +12,13 @@
                     <a class="nav-link text-dark" href="/">Search</a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link text-dark" href="/#my-listings">My Listings</a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link text-dark" href="/create">Add listing</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link text-dark" href="/#loopsPanel">BarterIT</a>
+                    <a class="nav-link text-dark" href="/barterit">BarterIT</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link text-dark" href="/user">Settings</a>
@@ -67,8 +70,8 @@
                         <div class="calculated-value text-muted small mb-3" id="listingAiValue">Wycena AI: — pkt</div>
 
                         <div class="d-grid gap-2">
-                            <button type="button" id="buyListingBtn" class="btn btn-success w-100" disabled>Kup ogłoszenie</button>
-                            <a href="/#loopsPanel" class="btn btn-primary w-100">Sprawdź dopasowania BarterIT</a>
+                            <button type="button" id="actionListingBtn" class="btn btn-success w-100" disabled>Kup</button>
+                            <a href="/barterit" class="btn btn-primary w-100">Sprawdź dopasowania BarterIT</a>
                         </div>
                     </div>
                     <br>
@@ -106,7 +109,7 @@
 {% block extra_js %}
 <script>
     const FALLBACK_IMG = "/static/img/tumblr_cd192ae25f218837b6d12a7b8fbc53e1_f9808ac3_1280.jpg";
-    let currentPostId = null;
+    let currentPost = null;
 
     function escapeHtml(value) {
         return String(value ?? "")
@@ -122,16 +125,41 @@
         alertBox.textContent = message;
     }
 
-    function updateStatusUi(status) {
-        const badge = document.getElementById("listingStatusBadge");
-        const buyBtn = document.getElementById("buyListingBtn");
-        const isActive = status === "active";
+    function isOwnListing(post) {
+        if (!post || !post.seller || post.seller.id == null) return false;
+        const activeUserId = window.BinnedItAuth?.getActiveUserId();
+        if (activeUserId == null || Number.isNaN(Number(activeUserId))) return false;
+        return Number(post.seller.id) === Number(activeUserId);
+    }
 
-        badge.textContent = isActive ? "active" : (status || "completed");
+    function renderActionButton(post) {
+        const badge = document.getElementById("listingStatusBadge");
+        const btn = document.getElementById("actionListingBtn");
+        if (!post || !btn || !badge) return;
+
+        const isActive = post.status === "active";
+        badge.textContent = isActive ? "active" : (post.status || "completed");
         badge.className = `badge text-uppercase ${isActive ? "bg-success" : "bg-secondary"}`;
 
-        buyBtn.disabled = !isActive;
-        buyBtn.textContent = isActive ? "Kup ogłoszenie" : "Sprzedane / Nieaktywne";
+        if (!isActive) {
+            btn.disabled = true;
+            btn.className = "btn btn-secondary w-100";
+            btn.textContent = isOwnListing(post) ? "Zakończone" : "Sprzedane";
+            btn.dataset.mode = "none";
+            return;
+        }
+
+        if (isOwnListing(post)) {
+            btn.disabled = false;
+            btn.className = "btn btn-dark w-100";
+            btn.textContent = "Zakończ";
+            btn.dataset.mode = "finish";
+        } else {
+            btn.disabled = false;
+            btn.className = "btn btn-success w-100";
+            btn.textContent = "Kup";
+            btn.dataset.mode = "buy";
+        }
     }
 
     async function loadListingDetails() {
@@ -151,7 +179,7 @@
         }
 
         const post = await res.json();
-        currentPostId = post.id;
+        currentPost = post;
 
         document.title = `BinnedIt - ${post.title}`;
         document.getElementById("listingTitle").textContent = post.title;
@@ -166,7 +194,7 @@
             document.getElementById("listingDate").textContent = `Dodano: ${dt.toLocaleDateString("pl-PL")}`;
         }
 
-        updateStatusUi(post.status);
+        renderActionButton(currentPost);
 
         const tags = Array.isArray(post.tags) && post.tags.length ? post.tags : [post.category || "barter"];
         document.getElementById("listingTags").innerHTML = tags
@@ -190,38 +218,69 @@
         `).join("");
     }
 
-    document.getElementById("buyListingBtn").addEventListener("click", async () => {
-        if (!currentPostId) return;
-        const buyBtn = document.getElementById("buyListingBtn");
-        const buyerId = window.BinnedItAuth?.getActiveUserId();
+    document.getElementById("actionListingBtn").addEventListener("click", async () => {
+        if (!currentPost || !currentPost.id) return;
+        const btn = document.getElementById("actionListingBtn");
+        const mode = btn.dataset.mode;
+        if (!mode || mode === "none") return;
 
-        buyBtn.disabled = true;
-        buyBtn.textContent = "Przetwarzanie zakupu...";
+        const postId = currentPost.id;
+        btn.disabled = true;
 
         try {
-            const res = await fetch(`/posts/${encodeURIComponent(currentPostId)}/buy`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ buyer_id: buyerId })
-            });
-
-            const data = await res.json().catch(() => ({}));
-            if (res.ok) {
-                updateStatusUi(data.status || "completed");
-                showAlert("success", `${data.message || "Ogłoszenie kupione."} Wracam na stronę główną...`);
-                setTimeout(() => {
-                    window.location.href = "/";
-                }, 900);
-            } else {
-                showAlert("danger", data.error || "Nie udało się kupić ogłoszenia.");
-                await loadListingDetails();
+            if (mode === "finish") {
+                btn.textContent = "Zakańczanie...";
+                const res = await fetch(`/posts/${encodeURIComponent(postId)}/completed`, {
+                    method: "PATCH"
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    currentPost.status = data.status || "completed";
+                    renderActionButton(currentPost);
+                    showAlert("success", "Ogłoszenie zostało zakończone i usunięte z aktywnych ofert. Wracam na stronę główną...");
+                    setTimeout(() => {
+                        window.location.href = "/";
+                    }, 900);
+                } else {
+                    showAlert("danger", data.error || "Nie udało się zakończyć ogłoszenia.");
+                    renderActionButton(currentPost);
+                }
+            } else if (mode === "buy") {
+                btn.textContent = "Kupowanie...";
+                const buyerId = window.BinnedItAuth?.getActiveUserId();
+                const res = await fetch(`/posts/${encodeURIComponent(postId)}/buy`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ buyer_id: buyerId })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok) {
+                    currentPost.status = data.status || "completed";
+                    renderActionButton(currentPost);
+                    showAlert("success", `${data.message || "Ogłoszenie kupione."} Wracam na stronę główną...`);
+                    setTimeout(() => {
+                        window.location.href = "/";
+                    }, 900);
+                } else {
+                    showAlert("danger", data.error || "Nie udało się kupić ogłoszenia.");
+                    renderActionButton(currentPost);
+                }
             }
         } catch (_) {
-            showAlert("danger", "Błąd połączenia podczas zakupu ogłoszenia.");
-            await loadListingDetails();
+            showAlert("danger", "Błąd połączenia z serwerem.");
+            renderActionButton(currentPost);
         }
     });
 
-    document.addEventListener("DOMContentLoaded", loadListingDetails);
+    window.addEventListener("binnedit:user-changed", () => {
+        if (currentPost) {
+            renderActionButton(currentPost);
+        }
+    });
+
+    document.addEventListener("DOMContentLoaded", async () => {
+        await window.BinnedItAuth?.initUsers?.();
+        await loadListingDetails();
+    });
 </script>
 {% endblock %}
